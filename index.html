@@ -23,7 +23,7 @@
       <div class="map-wrap">
         <img src="assets/carte-mondes.png" alt="Carte des cinq mondes : Torah, Mathématiques, Anglais, Safa et Trophée" draggable="false">
         <div class="hud hud-lives" aria-label="Vies restantes"><span id="tal-hearts">❤️ ❤️ ❤️</span></div>
-        <div class="hud hud-stars" aria-label="Étoiles collectées">⭐ <span id="tal-stars">0 / 50</span></div>
+        <div class="hud hud-stars" aria-label="Maguen David collectés">✡ <span id="tal-stars">0 / 50</span></div>
         <div id="portal-lights" aria-hidden="true"></div>
         <div id="portal-locks" aria-label="État des portails"></div>
         <canvas id="map-game" width="1200" height="400" aria-label="Les personnages se déplacent sur le chemin des cinq mondes"></canvas>
@@ -33,7 +33,7 @@
     </section>
     <section id="niveau" class="screen" hidden aria-label="Monde Torah">
       <h2 id="world-title">Monde 1 — Torah</h2>
-      <div id="desert-stage"><p>Traverse le désert ! Saute sur les plateformes et avance jusqu’au bout.</p><p id="level-hud" aria-label="Progression"></p><canvas id="level-game" width="800" height="450" aria-label="Niveau 1 : aventure dans le désert"></canvas><p id="level-status" role="status"></p></div><p id="world-placeholder" hidden>Ce monde sera ajouté lors d’un prochain atelier.</p>
+      <div id="desert-stage"><p>Traverse le désert, saute par-dessus les obstacles et ramasse les Maguen David dorés !</p><p id="level-hud" aria-label="Progression"></p><canvas id="level-game" width="800" height="450" aria-label="Niveau 1 : aventure dans le désert"></canvas><p id="level-status" role="status"></p></div><p id="world-placeholder" hidden>Ce monde sera ajouté lors d’un prochain atelier.</p>
       <button class="nav-button" id="retour-carte">← Retour à la carte</button>
     </section>
     <section class="touch-controls" aria-label="Commandes tactiles">
@@ -56,7 +56,7 @@
 
   <script src="game.js"></script>
   <script src="mobile-controls.js"></script>
-  <script src="desert.js"></script>
-  <script src="navigation.js"></script>
+  <script src="desert.js?v=torah-2"></script>
+  <script src="navigation.js?v=torah-2"></script>
 </body>
 </html>

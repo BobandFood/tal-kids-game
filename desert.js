@@ -3,20 +3,70 @@
   const stage = document.getElementById('level-game');
   const view = stage.getContext('2d');
   const artwork = new Image();
-  artwork.src = 'assets/desert-torah.png';
+  artwork.src = 'assets/desert-torah-sans-pieces.png';
 
   const scale = stage.height / 682;
-  const width = 2048 * scale;
-  const surfaces = [
-    [0, 932, 560, 682],
+  const originalWidth = 2048 * scale;
+  const extraWidth = 3 * (originalWidth - stage.width);
+  const width = originalWidth + extraWidth;
+  const cut = 700 * scale;
+  const floorTop = 560 * scale;
+  const sectionWidth = extraWidth / 3;
+  const originalSurfaces = [
+    [0, 700, 560, 682],
+    [700, 932, 560, 682],
     [932, 1275, 542, 682],
-    [944, 1041, 448, 518], // Caisse
+    [944, 1041, 448, 518], // Caisse dans le décor original
     [1275, 1505, 476, 682],
     [1505, 1751, 409, 682],
     [1889, 2048, 431, 682]
-  ].map(([left, right, top, bottom]) => ({
-    left: left * scale, right: right * scale, top: top * scale, bottom: bottom * scale
+  ].map(([left, right, top, bottom], index) => {
+    const shift = index ? extraWidth : 0;
+    return { left: left * scale + shift, right: right * scale + shift,
+      top: top * scale, bottom: bottom * scale };
+  });
+  const sections = [
+    { pit: [218, 273], props: [['crate', 115], ['cactus', 350], ['wall', 465]] },
+    { pit: [310, 368], props: [['wall', 83], ['cactus', 233], ['crate', 449]] },
+    { pit: [146, 202], props: [['cactus', 68], ['crate', 300], ['wall', 430]] }
+  ].map(({ pit, props }, i) => {
+    const start = cut + i * sectionWidth;
+    const end = start + sectionWidth;
+    const grounds = [[start, start + pit[0]], [start + pit[1], end]]
+      .map(([left, right]) => ({ left, right, top: floorTop, bottom: stage.height }));
+    const barriers = props.map(([kind, x]) => {
+      const [w, h] = { crate: [36, 38], cactus: [32, 55], wall: [54, 34] }[kind];
+      return { kind, left: start + x, right: start + x + w,
+        top: floorTop - h, bottom: floorTop };
+    });
+    return { start, end, grounds, barriers };
+  });
+  const surfaces = [originalSurfaces[0],
+    ...sections.flatMap(({ grounds, barriers }) => [...grounds, ...barriers]),
+    ...originalSurfaces.slice(1)];
+  const market = originalSurfaces.at(-1);
+  const tokens = [
+    ...[280, 345, 410].map(x => [x, floorTop - 50]),
+    ...sections.flatMap(({ grounds, barriers }) => [
+      ...grounds.flatMap(ground => [0.18, 0.42, 0.66, 0.86].map(ratio => [
+        ground.left + ratio * (ground.right - ground.left), floorTop - 42
+      ])),
+      ...barriers.map(p => [(p.left + p.right) / 2, p.top - 38]),
+      ...[0.22, 0.5, 0.78].map(ratio => [
+        grounds[0].right + ratio * (grounds[1].left - grounds[0].right), floorTop - 75
+      ])
+    ]),
+    ...[[995, 410], [1440, 415], [1580, 372], [1692, 372], [1974, 372]]
+      .map(([x, y]) => [x * scale + extraWidth, y * scale])
+  ].map(([x, y], id) => ({ x, y, id }));
+  const tokenIcon = new Image();
+  tokenIcon.src = 'assets/maguen-david.png';
+  const propImages = Object.fromEntries(['crate', 'cactus', 'wall'].map(kind => {
+    const image = new Image();
+    image.src = `assets/torah-${kind}.png`;
+    return [kind, image];
   }));
+  let collected = new Set();
   const players = [
     [fille, 'KeyA', 'KeyD', 'KeyW', 100],
     [garcon, 'ArrowLeft', 'ArrowRight', 'ArrowUp', 200]
@@ -63,12 +113,12 @@
     hud.textContent = players.map(([p], index) => {
       const { hearts } = health.get(p);
       return `${index === 0 ? 'Fille' : 'Garçon'} ${'❤️'.repeat(hearts)}${'🩶'.repeat(maxHearts - hearts)}`;
-    }).join('  ·  ') + `  ·  ⭐ ${stars} / 50`;
+    }).join('  ·  ') + `  ·  ✡ ${stars} / 50`;
   }
 
-  function damage(p) {
+  function damage(p, fromFall = false) {
     const state = health.get(p);
-    if (state.shield > 0 || state.hearts === 0) return;
+    if ((!fromFall && state.shield > 0) || state.hearts === 0) return;
     state.hearts--;
     state.shield = 850;
     if (state.hearts === 0) {
@@ -91,12 +141,16 @@
   function resetMonsters() {
     shots = [];
     monsters.length = 0;
-    for (const [kind, x, speed, bodyHeight, reach] of [
-      ['epeiste', 440, 1.15, 67, 56],
-      ['tireur', 560, 0.85, 52, 295]
-    ]) {
+    const placements = [
+      ['epeiste', 400], ['tireur', sections[0].start + 320],
+      ['epeiste', sections[1].start + 180], ['tireur', sections[1].start + 480],
+      ['epeiste', sections[2].start + 350], ['tireur', extraWidth + 1090 * scale]
+    ];
+    for (const [kind, x] of placements) {
+      const [speed, bodyHeight, reach] = kind === 'epeiste' ? [1.15, 67, 56] : [.85, 52, 295];
+      const ground = surfaces.find(s => x + 21 >= s.left && x + 21 <= s.right && !s.kind);
       monsters.push({ kind, x, vitesse: speed, largeur: 42, hauteur: bodyHeight,
-        y: surfaces[0].top - bodyHeight, vy: 0, auSol: true, reach,
+        y: ground.top - bodyHeight, vy: 0, auSol: true, reach,
         direction: 'left', elapsed: 0, action: 'walk', fired: false, cooldown: 0 });
     }
   }
@@ -129,7 +183,7 @@
         }
       }
       monster.elapsed += delta;
-      if (!target || monster.action === 'defeat') continue;
+      if (!target || monster.action === 'defeat' || Math.abs(centerOf(target) - x) > 440) continue;
       monster.cooldown = Math.max(0, monster.cooldown - delta);
       if (monster.action === 'attack') {
         const attack = animations.attack;
@@ -241,6 +295,7 @@
     }
     for (const [player] of players) health.set(player, { hearts: maxHearts, shield: 0 });
     resetMonsters();
+    collected = new Set(window.talProgress.getTorahTokens());
     renderHealth();
     status.textContent = '';
   };
@@ -251,23 +306,34 @@
     const wasGrounded = player.auSol;
     deplacer(player, left, right, up, Infinity, width);
 
-    resolveTerrain(player, oldCenter, oldBottom);
-    if (player.auSol) {
+    const landingSurface = resolveTerrain(player, oldCenter, oldBottom);
+    if (landingSurface?.kind === 'cactus') {
+      damage(player);
+      if (health.get(player).hearts) {
+        player.vy = -6;
+        player.auSol = false;
+        player.jumpAge = 0;
+      }
+    }
+    if (player.auSol && landingSurface?.kind !== 'cactus') {
       if (!wasGrounded) player.landing = 7;
       checkpoints.set(player, { x: player.x, floor: feet(player) });
     }
 
-    if (player.y > stage.height) {
+    if (feet(player) > stage.height + 36) {
+      damage(player, true);
       const { x, floor } = checkpoints.get(player);
       placePlayer(player, x, floor);
+      return true;
     }
+    return false;
   }
 
   function resolveTerrain(player, oldCenter, oldBottom) {
     // Bloque les flancs des rebords, tout en laissant passer les sauts au-dessus.
     for (const surface of surfaces) {
       const center = player.x + player.largeur / 2;
-      if (player.y + player.hauteur <= surface.top || player.y >= surface.bottom) continue;
+      if (oldBottom <= surface.top || player.y >= surface.bottom) continue;
       if (oldCenter + footRadius <= surface.left && center + footRadius > surface.left) {
         player.x = surface.left - footRadius - player.largeur / 2;
       } else if (oldCenter - footRadius >= surface.right && center - footRadius < surface.right) {
@@ -279,16 +345,84 @@
     const center = player.x + player.largeur / 2;
     const bottom = player.y + player.hauteur;
     if (player.vy >= 0) {
-      const floor = surfaces
-        .filter(surface => center + footRadius > surface.left && center - footRadius < surface.right &&
-          oldBottom <= surface.top && bottom >= surface.top)
-        .reduce((top, surface) => Math.min(top, surface.top), Infinity);
-      if (Number.isFinite(floor)) {
-        player.y = floor - player.hauteur;
+      let landing;
+      for (const surface of surfaces) {
+        if (center + footRadius > surface.left && center - footRadius < surface.right &&
+            oldBottom <= surface.top && bottom >= surface.top &&
+            (!landing || surface.top < landing.top)) landing = surface;
+      }
+      if (landing) {
+        player.y = landing.top - player.hauteur;
         player.vy = 0;
         player.auSol = true;
+        return landing;
       }
     }
+  }
+
+  function drawTerrain() {
+    const sourceWidth = artwork.naturalWidth;
+    const sourceHeight = artwork.naturalHeight;
+    const sourceCut = cut / originalWidth * sourceWidth;
+    view.drawImage(artwork, 0, 0, sourceCut, sourceHeight, 0, 0, cut, stage.height);
+    view.drawImage(artwork, sourceCut, 0, sourceWidth - sourceCut, sourceHeight,
+      cut + extraWidth, 0, originalWidth - cut, stage.height);
+
+    // Les bandes se raccordent aux mêmes abscisses de l’illustration de part et d’autre.
+    const backdropEdges = [sourceCut, sourceWidth * .58, sourceWidth * .20, sourceCut];
+    for (const [index, section] of sections.entries()) {
+      const { start, end, grounds, barriers } = section;
+      if (start > camera + stage.width || end < camera) continue;
+      const left = backdropEdges[index];
+      const right = backdropEdges[index + 1];
+      view.save();
+      if (right < left) {
+        view.translate(start + end, 0);
+        view.scale(-1, 1);
+      }
+      view.drawImage(artwork, Math.min(left, right), 0, Math.abs(right - left),
+        sourceHeight * 560 / 682, start, 0, end - start, floorTop);
+      view.restore();
+      view.fillStyle = '#40231e';
+      view.fillRect(grounds[0].right, floorTop, grounds[1].left - grounds[0].right,
+        stage.height - floorTop);
+      for (const ground of grounds) {
+        view.drawImage(artwork, sourceWidth * .11, sourceHeight * .82,
+          sourceWidth * .22, sourceHeight * .18, ground.left, ground.top,
+          ground.right - ground.left, ground.bottom - ground.top);
+      }
+      for (const p of barriers) {
+        const prop = propImages[p.kind];
+        if (prop.complete && prop.naturalWidth) {
+          view.drawImage(prop, p.left, p.top, p.right - p.left, p.bottom - p.top);
+        }
+      }
+    }
+  }
+
+  function updateTokens() {
+    let changed = false;
+    for (const token of tokens) {
+      if (collected.has(token.id)) continue;
+      const hit = players.some(([p]) => health.get(p).hearts > 0 &&
+        Math.abs(centerOf(p) - token.x) < 24 && token.y > heroTop(p) - 8 && token.y < feet(p) + 8);
+      if (!hit) continue;
+      collected.add(token.id);
+      changed = window.talProgress.collectTorahToken(token.id) || changed;
+    }
+    if (changed) renderHealth();
+  }
+
+  function drawTokens() {
+    if (!tokenIcon.complete || !tokenIcon.naturalWidth) return;
+    view.save();
+    view.shadowColor = '#ffe784';
+    view.shadowBlur = 8;
+    for (const { x, y, id } of tokens) {
+      if (collected.has(id) || x < camera - 20 || x > camera + stage.width + 20) continue;
+      view.drawImage(tokenIcon, x - 15, y - 15, 30, 30);
+    }
+    view.restore();
   }
 
   window.talDrawDesert = delta => {
@@ -310,24 +444,35 @@
         avancerSpecial(player, delta);
         continue;
       }
-      movePlayer(player, left, right, up);
+      if (movePlayer(player, left, right, up)) previousFeet.set(player, feet(player));
       if (player.vx) leader = player;
     }
 
     camera = Math.max(0, Math.min(width - stage.width,
       leader.x + leader.largeur / 2 - stage.width / 2));
-    // Même en solo, le deuxième héros reste dans la zone visible.
+    // Ramène le coéquipier hors champ sur un sol sûr, sans le placer dans un fossé.
     for (const [player] of players) {
-      player.x = Math.max(camera, Math.min(camera + stage.width - player.largeur, player.x));
+      if (player === leader || !health.get(player).hearts ||
+          (player.x >= camera && player.x <= camera + stage.width - player.largeur)) continue;
+      const desired = Math.max(camera + 56, Math.min(camera + stage.width - 56, centerOf(player)));
+      const ground = surfaces.filter(s => !s.kind && s.bottom === stage.height &&
+          desired >= s.left + 18 && desired <= s.right - 18).at(-1);
+      if (ground) {
+        placePlayer(player, desired - player.largeur / 2, ground.top);
+        previousFeet.set(player, feet(player));
+        checkpoints.set(player, { x: player.x, floor: ground.top });
+      }
     }
 
     updateCombat(delta, previousFeet);
+    updateTokens();
 
     view.setTransform(1, 0, 0, 1, 0, 0);
     view.clearRect(0, 0, stage.width, stage.height);
     view.save();
     view.translate(-camera, 0);
-    view.drawImage(artwork, 0, 0, width, stage.height);
+    drawTerrain();
+    drawTokens();
     drawCombat();
     ctx = view;
     for (const [player] of players) {
@@ -339,7 +484,7 @@
 
     const allDefeated = players.every(([p]) => health.get(p).hearts === 0);
     status.textContent = allDefeated ? 'Appuyez sur saut pour recommencer à cinq cœurs.'
-      : players.some(([p]) => health.get(p).hearts > 0 && p.auSol && p.x + p.largeur / 2 >= surfaces.at(-1).left)
+      : players.some(([p]) => health.get(p).hearts > 0 && p.auSol && p.x + p.largeur / 2 >= market.left)
       ? 'Vous êtes arrivés au marché ! La rencontre avec Sarah arrivera bientôt.'
       : '';
   };

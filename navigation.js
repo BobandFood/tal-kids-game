@@ -10,14 +10,25 @@
   const bounded = (value, fallback, max) => Number.isFinite(Number(value)) ? Math.max(0, Math.min(max, Math.floor(Number(value)))) : fallback;
   const completed = [];
   for (let id = 1; id <= 5 && Array.isArray(saved.completed) && saved.completed.includes(id); id++) completed.push(id);
+  const torahTokens = new Set(Array.isArray(saved.torahTokens)
+    ? saved.torahTokens.filter(id => Number.isInteger(id) && id >= 0 && id < 50) : []);
   const state = { lives: bounded(saved.lives ?? 3, 3, 3), stars: bounded(saved.stars ?? 0, 0, 50), completed }; 
-  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (_) {} }
+  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, torahTokens: [...torahTokens] })); } catch (_) {} }
   function renderHud() {
     document.getElementById('tal-hearts').textContent = Array.from({length:3}, (_,i)=>i<state.lives?'❤️':'🩶').join(' ');
     document.getElementById('tal-stars').textContent = `${state.stars} / 50`;
   }
   window.talProgress = {
     get: () => ({lives:state.lives, stars:state.stars, completed:[...state.completed]}),
+    getTorahTokens: () => [...torahTokens],
+    collectTorahToken: id => {
+      if (!Number.isInteger(id) || id < 0 || id >= 50 || torahTokens.has(id)) return false;
+      torahTokens.add(id);
+      state.stars = Math.min(50, state.stars + 1);
+      persist();
+      renderHud();
+      return true;
+    },
     addStars: n => { if (!Number.isFinite(n) || n<=0) return; state.stars=Math.min(50,state.stars+Math.floor(n)); persist();renderHud(); },
     loseLife: () => { state.lives=Math.max(0,state.lives-1);persist();renderHud(); },
     restoreLife: () => { state.lives=Math.min(3,state.lives+1);persist();renderHud(); },

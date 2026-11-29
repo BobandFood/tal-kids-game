@@ -47,6 +47,7 @@ t.eval(`
 const assert = (ok, label) => { if (!ok) throw Error(label); };
 const step = (count = 1) => { for (let i = 0; i < count; i++) talDrawDesert(16); };
 const scale = 450 / 682;
+const extension = 3 * (2048 * scale - 800);
 const feet = p => p.y + p.hauteur;
 const center = p => p.x + p.largeur / 2;
 const drive = (p, x) => {
@@ -64,10 +65,31 @@ for (const [p, right, jump] of [[fille, 'KeyD', 'KeyW'], [garcon, 'ArrowRight', 
   touches[right] = true;
   drive(p, 500);
   assert(transforms.at(-1) < 0, 'défilement du décor');
-  step(45);
-  assert(Math.abs(center(p) - (932 * scale - 10)) < .01, 'collision latérale au premier rebord');
+  assert(talProgress.getTorahTokens().filter(id => id < 3).length === 3, 'collecte des trois premiers Maguen David, sans doublons');
+  const firstSection = 700 * scale;
+  if (p === fille) {
+    step(45);
+    assert(Math.abs(center(p) - (firstSection + 105)) < .01, 'la caisse ajoutée bloque la marche');
+    touches[jump] = true;
+    drive(p, firstSection + 180);
+    touches[right] = touches[jump] = false;
+    step(45);
+    touches[right] = true;
+    drive(p, firstSection + 249);
+    touches[right] = false;
+    step(45);
+    assert(p.auSol && center(p) < firstSection + 230, 'retour avant le nouveau fossé');
+    assert(document.getElementById('level-hud').textContent.startsWith('Fille ❤️❤️❤️❤️🩶'), 'un cœur perdu dans le nouveau fossé');
+    touches[right] = touches[jump] = true;
+    drive(p, firstSection + 320);
+    touches[jump] = false;
+  }
+  // Reprend au raccord pour vérifier aussi le dénivelé et le marché d’origine.
+  p.x = 715 * scale + extension - p.largeur / 2;
+  step(65);
+  assert(Math.abs(center(p) - (932 * scale + extension - 10)) < .01, 'collision latérale au premier rebord');
   touches[jump] = true;
-  drive(p, 1710 * scale);
+  drive(p, 1710 * scale + extension);
   touches[jump] = false;
   touches[right] = false;
   step(45);
@@ -78,17 +100,24 @@ for (const [p, right, jump] of [[fille, 'KeyD', 'KeyW'], [garcon, 'ArrowRight', 
   touches[right] = false;
   assert(!p.auSol && feet(p) > 409 * scale, 'chute dans le fossé');
   step(50);
-  assert(p.auSol && center(p) < 1770 * scale, 'retour au dernier rebord');
+  assert(p.auSol && center(p) < 1770 * scale + extension, 'retour au dernier rebord');
+  const hud = document.getElementById('level-hud').textContent;
+  assert(hud.split(' · ')[p === fille ? 0 : 1].includes('🩶'), 'la chute coûte un cœur');
 
   touches[right] = touches[jump] = true;
-  drive(p, 1950 * scale);
+  drive(p, 1950 * scale + extension);
   touches[right] = touches[jump] = false;
   step(45);
   assert(p.auSol && Math.abs(feet(p) - 431 * scale) < .01, 'atterrissage au marché');
   assert(document.getElementById('level-status').textContent.includes('Sarah'), 'message final');
+  assert(Math.abs(transforms.at(-1) + 4 * (2048 * scale - 800)) < .01, 'caméra quatre fois plus longue');
   assert(!talProgress.isCompleted(1) && !talProgress.isUnlocked(2), 'progression préservée');
 }
 document.getElementById('retour-carte').click();
 assert(talScreen === 'carte', 'retour à la carte');
 `);
-console.log('Tests réussis : défilement, collisions, sauts et arrivée au marché avec les deux héros.');
+const savedTokens = t.context.talProgress.getTorahTokens();
+const restarted = start(t.save()).context;
+assert.deepEqual(Array.from(restarted.talProgress.getTorahTokens()), Array.from(savedTokens));
+assert.equal(restarted.talProgress.collectTorahToken(0), false);
+console.log('Tests réussis : défilement, collisions, sauts, pertes de cœur, collecte persistante et arrivée au marché.');

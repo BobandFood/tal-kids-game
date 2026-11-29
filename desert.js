@@ -2,71 +2,63 @@
 (() => {
   const stage = document.getElementById('level-game');
   const view = stage.getContext('2d');
-  const artwork = new Image();
-  artwork.src = 'assets/desert-torah-sans-pieces.png';
+  const landscape = new Image();
+  landscape.src = 'assets/torah-oasis.webp';
+  const terrain = new Image();
+  terrain.src = 'assets/torah-terrain-continu.webp';
+  const finishFlag = new Image();
+  finishFlag.src = 'assets/torah-drapeau-arrivee.png';
 
-  const scale = stage.height / 682;
-  const originalWidth = 2048 * scale;
-  const extraWidth = 3 * (originalWidth - stage.width);
-  const width = originalWidth + extraWidth;
-  const cut = 700 * scale;
-  const floorTop = 560 * scale;
-  const sectionWidth = extraWidth / 3;
-  const originalSurfaces = [
-    [0, 700, 560, 682],
-    [700, 932, 560, 682],
-    [932, 1275, 542, 682],
-    [944, 1041, 448, 518], // Caisse dans le décor original
-    [1275, 1505, 476, 682],
-    [1505, 1751, 409, 682],
-    [1889, 2048, 431, 682]
-  ].map(([left, right, top, bottom], index) => {
-    const shift = index ? extraWidth : 0;
-    return { left: left * scale + shift, right: right * scale + shift,
-      top: top * scale, bottom: bottom * scale };
-  });
-  const sections = [
-    { pit: [218, 273], props: [['crate', 115], ['cactus', 350], ['wall', 465]] },
-    { pit: [310, 368], props: [['wall', 83], ['cactus', 233], ['crate', 449]] },
-    { pit: [146, 202], props: [['cactus', 68], ['crate', 300], ['wall', 430]] }
-  ].map(({ pit, props }, i) => {
-    const start = cut + i * sectionWidth;
-    const end = start + sectionWidth;
-    const grounds = [[start, start + pit[0]], [start + pit[1], end]]
-      .map(([left, right]) => ({ left, right, top: floorTop, bottom: stage.height }));
-    const barriers = props.map(([kind, x]) => {
-      const [w, h] = { crate: [36, 38], cactus: [32, 55], wall: [54, 34] }[kind];
-      return { kind, left: start + x, right: start + x + w,
-        top: floorTop - h, bottom: floorTop };
-    });
-    return { start, end, grounds, barriers };
-  });
-  const surfaces = [originalSurfaces[0],
-    ...sections.flatMap(({ grounds, barriers }) => [...grounds, ...barriers]),
-    ...originalSurfaces.slice(1)];
-  const market = originalSurfaces.at(-1);
+  const width = stage.width + 4 * (2048 * stage.height / 682 - stage.width);
+  const panoramaWidth = 2172;
+  const panoramaHeight = 724;
+  const horizonY = 240;
+  const pathY = 440;
+  const floorTop = stage.height * 560 / 682;
+  const branchHeight = 90;
+  const horizon = floorTop - branchHeight;
+  const propBands = [[260, 360], [750, 860], [1177, 1308], [1608, 1712]];
+  const propSpan = propBands.reduce((sum, [left, right]) => sum + right - left, 0);
+  const propScale = .68;
+  const trailScale = (width - propSpan * propScale) / (panoramaWidth - propSpan);
+  const worldX = x => {
+    const inside = propBands.reduce((sum, [left, right]) =>
+      sum + Math.max(0, Math.min(x, right) - left), 0);
+    return (x - inside) * trailScale + inside * propScale;
+  };
+  const terrainColumns = [0, ...propBands.flat(), panoramaWidth];
+  const walkableY = y => horizon + (y - horizonY) / (pathY - horizonY) * branchHeight;
+
+  // Les coordonnées suivent le dessus des rebords et des branches peints.
+  const grounds = [[0, 427], [467, 900], [938, 1371], [1405, 1861], [1895, 2172]]
+    .map(([left, right]) => ({ left: worldX(left), right: worldX(right),
+      top: floorTop, bottom: stage.height }));
+  const barriers = [
+    ['crate', 265, 353, 369], ['cactus', 757, 852, 348],
+    ['rock', 1185, 1300, 386], ['crate', 1615, 1704, 370]
+  ].map(([kind, left, right, top]) => ({ kind, left: worldX(left), right: worldX(right),
+    top: walkableY(top), bottom: floorTop }));
+  const branches = [[621, 858, 243], [1082, 1328, 243], [1533, 1772, 246]]
+    .map(([left, right, top]) => ({ oneWay: true, left: worldX(left), right: worldX(right),
+      top: walkableY(top), bottom: walkableY(top + 20) }));
+  const surfaces = [...grounds, ...barriers, ...branches];
+  const finishX = width - 104;
+  let flagTime = 0;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const tokens = [
-    ...[280, 345, 410].map(x => [x, floorTop - 50]),
-    ...sections.flatMap(({ grounds, barriers }) => [
-      ...grounds.flatMap(ground => [0.18, 0.42, 0.66, 0.86].map(ratio => [
-        ground.left + ratio * (ground.right - ground.left), floorTop - 42
-      ])),
-      ...barriers.map(p => [(p.left + p.right) / 2, p.top - 38]),
-      ...[0.22, 0.5, 0.78].map(ratio => [
-        grounds[0].right + ratio * (grounds[1].left - grounds[0].right), floorTop - 75
-      ])
-    ]),
-    ...[[995, 410], [1440, 415], [1580, 372], [1692, 372], [1974, 372]]
-      .map(([x, y]) => [x * scale + extraWidth, y * scale])
+    ...[203, 241, 372, 405, 486, 526, 570, 616, 666, 713, 883, 961, 1009, 1057, 1105,
+      1330, 1350, 1428, 1476, 1524, 1572, 1730, 1780, 1825, 1920, 1975, 2025, 2074, 2124]
+      .map(x => [worldX(x), floorTop - 45]),
+    ...branches.flatMap(branch => [.09, .34, .66, .91].map(ratio => [
+      branch.left + ratio * (branch.right - branch.left), branch.top - 34
+    ])),
+    ...grounds.slice(0, -1).flatMap((ground, i) => [.21, .79].map((ratio, index) => [
+      ground.right + ratio * (grounds[i + 1].left - ground.right), floorTop - (index ? 89 : 67)
+    ])),
+    [worldX(309), barriers[0].top - 42]
   ].map(([x, y], id) => ({ x, y, id }));
   const tokenIcon = new Image();
-  tokenIcon.src = 'assets/maguen-david.png';
-  const propImages = Object.fromEntries(['crate', 'cactus', 'wall'].map(kind => {
-    const image = new Image();
-    image.src = `assets/torah-${kind}.png`;
-    return [kind, image];
-  }));
-  let collected = new Set();
+  tokenIcon.src = 'assets/maguen-david-plein.png';
   const players = [
     [fille, 'KeyA', 'KeyD', 'KeyW', 100],
     [garcon, 'ArrowLeft', 'ArrowRight', 'ArrowUp', 200]
@@ -142,9 +134,9 @@
     shots = [];
     monsters.length = 0;
     const placements = [
-      ['epeiste', 400], ['tireur', sections[0].start + 320],
-      ['epeiste', sections[1].start + 180], ['tireur', sections[1].start + 480],
-      ['epeiste', sections[2].start + 350], ['tireur', extraWidth + 1090 * scale]
+      ['epeiste', worldX(381)], ['tireur', worldX(648)],
+      ['epeiste', worldX(967)], ['tireur', worldX(1115)],
+      ['epeiste', worldX(1490)], ['tireur', worldX(1794)]
     ];
     for (const [kind, x] of placements) {
       const [speed, bodyHeight, reach] = kind === 'epeiste' ? [1.15, 67, 56] : [.85, 52, 295];
@@ -333,7 +325,7 @@
     // Bloque les flancs des rebords, tout en laissant passer les sauts au-dessus.
     for (const surface of surfaces) {
       const center = player.x + player.largeur / 2;
-      if (oldBottom <= surface.top || player.y >= surface.bottom) continue;
+      if (surface.oneWay || oldBottom <= surface.top + .001 || player.y >= surface.bottom) continue;
       if (oldCenter + footRadius <= surface.left && center + footRadius > surface.left) {
         player.x = surface.left - footRadius - player.largeur / 2;
       } else if (oldCenter - footRadius >= surface.right && center - footRadius < surface.right) {
@@ -348,7 +340,7 @@
       let landing;
       for (const surface of surfaces) {
         if (center + footRadius > surface.left && center - footRadius < surface.right &&
-            oldBottom <= surface.top && bottom >= surface.top &&
+            oldBottom <= surface.top + .001 && bottom >= surface.top &&
             (!landing || surface.top < landing.top)) landing = surface;
       }
       if (landing) {
@@ -360,43 +352,52 @@
     }
   }
 
-  function drawTerrain() {
-    const sourceWidth = artwork.naturalWidth;
-    const sourceHeight = artwork.naturalHeight;
-    const sourceCut = cut / originalWidth * sourceWidth;
-    view.drawImage(artwork, 0, 0, sourceCut, sourceHeight, 0, 0, cut, stage.height);
-    view.drawImage(artwork, sourceCut, 0, sourceWidth - sourceCut, sourceHeight,
-      cut + extraWidth, 0, originalWidth - cut, stage.height);
+  function drawBackground() {
+    if (!landscape.complete || !landscape.naturalWidth) return;
+    const speed = .38;
+    view.drawImage(landscape, -camera * speed, 0,
+      stage.width + (width - stage.width) * speed, stage.height);
+  }
 
-    // Les bandes se raccordent aux mêmes abscisses de l’illustration de part et d’autre.
-    const backdropEdges = [sourceCut, sourceWidth * .58, sourceWidth * .20, sourceCut];
-    for (const [index, section] of sections.entries()) {
-      const { start, end, grounds, barriers } = section;
-      if (start > camera + stage.width || end < camera) continue;
-      const left = backdropEdges[index];
-      const right = backdropEdges[index + 1];
-      view.save();
-      if (right < left) {
-        view.translate(start + end, 0);
-        view.scale(-1, 1);
+  function drawTerrain() {
+    const bands = [
+      [0, horizonY, 0, horizon],
+      [horizonY, pathY, horizon, floorTop],
+      [pathY, panoramaHeight, floorTop, stage.height]
+    ];
+    for (let i = 1; i < terrainColumns.length; i++) {
+      const left = terrainColumns[i - 1];
+      const right = terrainColumns[i];
+      const x = worldX(left);
+      const endX = worldX(right);
+      if (endX < camera || x > camera + stage.width) continue;
+      for (const [top, bottom, y, end] of bands) {
+        view.drawImage(terrain, left, top, right - left, bottom - top, x, y, endX - x, end - y);
       }
-      view.drawImage(artwork, Math.min(left, right), 0, Math.abs(right - left),
-        sourceHeight * 560 / 682, start, 0, end - start, floorTop);
-      view.restore();
-      view.fillStyle = '#40231e';
-      view.fillRect(grounds[0].right, floorTop, grounds[1].left - grounds[0].right,
-        stage.height - floorTop);
-      for (const ground of grounds) {
-        view.drawImage(artwork, sourceWidth * .11, sourceHeight * .82,
-          sourceWidth * .22, sourceHeight * .18, ground.left, ground.top,
-          ground.right - ground.left, ground.bottom - ground.top);
-      }
-      for (const p of barriers) {
-        const prop = propImages[p.kind];
-        if (prop.complete && prop.naturalWidth) {
-          view.drawImage(prop, p.left, p.top, p.right - p.left, p.bottom - p.top);
-        }
-      }
+    }
+  }
+
+  function drawFinishFlag() {
+    if (!finishFlag.complete || !finishFlag.naturalWidth || finishX > camera + stage.width + 15) return;
+    const h = 167;
+    const w = h * finishFlag.naturalWidth / finishFlag.naturalHeight;
+    const x = finishX - w * .11;
+    const y = floorTop - h;
+    if (reducedMotion?.matches) {
+      view.drawImage(finishFlag, x, y, w, h);
+      return;
+    }
+    // Garde le mât et l’attache fixes, et fait onduler la toile vers son bord libre.
+    const sw = finishFlag.naturalWidth;
+    const sh = finishFlag.naturalHeight;
+    const fixed = Math.round(sw * .22);
+    view.drawImage(finishFlag, 0, 0, fixed, sh, x, y, w * fixed / sw, h);
+    for (let edge = fixed; edge < sw; edge += 6) {
+      const strip = Math.min(6, sw - edge);
+      const t = (edge - fixed) / (sw - fixed);
+      const sway = (Math.sin(flagTime / 230 - t * 7) + .37 * Math.sin(flagTime / 136 - t * 9)) * t * 4;
+      view.drawImage(finishFlag, edge, 0, strip, sh, x + w * edge / sw, y + sway,
+        w * strip / sw + .25, h);
     }
   }
 
@@ -416,21 +417,23 @@
   function drawTokens() {
     if (!tokenIcon.complete || !tokenIcon.naturalWidth) return;
     view.save();
-    view.shadowColor = '#ffe784';
-    view.shadowBlur = 8;
+    view.shadowColor = '#492810';
+    view.shadowOffsetY = 2;
+    view.shadowBlur = 4;
     for (const { x, y, id } of tokens) {
       if (collected.has(id) || x < camera - 20 || x > camera + stage.width + 20) continue;
-      view.drawImage(tokenIcon, x - 15, y - 15, 30, 30);
+      view.drawImage(tokenIcon, x - 15, y - 17, 30, 34);
     }
     view.restore();
   }
 
   window.talDrawDesert = delta => {
-    if (!artwork.complete || !artwork.naturalWidth) {
-      status.textContent = artwork.complete ? 'Le décor du désert n’a pas pu se charger.' : 'Chargement du désert…';
+    if (!terrain.complete || !terrain.naturalWidth || !landscape.complete || !landscape.naturalWidth) {
+      status.textContent = terrain.complete && landscape.complete ? 'Le décor du désert n’a pas pu se charger.' : 'Chargement du désert…';
       return;
     }
 
+    flagTime = (flagTime + delta) % 1000000;
     const previousFeet = new Map();
     const defeated = players.every(([p]) => health.get(p).hearts === 0);
     if (defeated && (touches.KeyW || touches.ArrowUp ||
@@ -469,23 +472,32 @@
 
     view.setTransform(1, 0, 0, 1, 0, 0);
     view.clearRect(0, 0, stage.width, stage.height);
+    drawBackground();
     view.save();
     view.translate(-camera, 0);
+    ctx = view;
+    for (const [player] of players) {
+      const { hearts, shield } = health.get(player);
+      if (hearts && feet(player) > floorTop + 9 && Math.floor(shield / 90) % 2 === 0) dessinerPersonnage(player);
+    }
     drawTerrain();
+    drawFinishFlag();
     drawTokens();
     drawCombat();
     ctx = view;
     for (const [player] of players) {
       const { hearts, shield } = health.get(player);
-      if (hearts && Math.floor(shield / 90) % 2 === 0) dessinerPersonnage(player);
+      if (hearts && feet(player) <= floorTop + 9 && Math.floor(shield / 90) % 2 === 0) dessinerPersonnage(player);
     }
     ctx = accueilCtx;
     view.restore();
 
+    if (players.some(([p]) => health.get(p).hearts > 0 &&
+        p.auSol && Math.abs(feet(p) - floorTop) < 1 && centerOf(p) >= finishX)) {
+      window.talMeetSarah();
+      return;
+    }
     const allDefeated = players.every(([p]) => health.get(p).hearts === 0);
-    status.textContent = allDefeated ? 'Appuyez sur saut pour recommencer à cinq cœurs.'
-      : players.some(([p]) => health.get(p).hearts > 0 && p.auSol && p.x + p.largeur / 2 >= market.left)
-      ? 'Vous êtes arrivés au marché ! La rencontre avec Sarah arrivera bientôt.'
-      : '';
+    status.textContent = allDefeated ? 'Appuyez sur saut pour recommencer à cinq cœurs.' : '';
   };
 })();

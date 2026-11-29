@@ -5,11 +5,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Tal Kids Game</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=sinai-1">
 </head>
 <body>
   <main>
-    <h1>🎮 Notre jeu vidéo</h1>
+    <h1 id="titre-jeu" tabindex="-1">🎮 Notre jeu vidéo</h1>
     <p>Un jeu imaginé et créé par les enfants avec Tal !</p>
 
     <section id="accueil" aria-label="Accueil du jeu">
@@ -29,12 +29,93 @@
         <canvas id="map-game" width="1200" height="400" aria-label="Les personnages se déplacent sur le chemin des cinq mondes"></canvas>
       </div>
       <p id="map-status" role="status">Déplace les personnages sur le chemin. Devant Torah, appuie sur W (fille) ou ↑ (garçon) pour entrer. Les autres portails sont verrouillés.</p>
+      <button class="nav-button" id="voir-carte-tresor" hidden>Carte au trésor</button>
       <button class="nav-button" id="retour-accueil">← Retour à l’accueil</button>
     </section>
     <section id="niveau" class="screen" hidden aria-label="Monde Torah">
       <h2 id="world-title">Monde 1 — Torah</h2>
-      <div id="desert-stage"><p>Traverse le désert, saute par-dessus les obstacles et ramasse les Maguen David dorés !</p><p id="level-hud" aria-label="Progression"></p><canvas id="level-game" width="800" height="450" aria-label="Niveau 1 : aventure dans le désert"></canvas><p id="level-status" role="status"></p></div><p id="world-placeholder" hidden>Ce monde sera ajouté lors d’un prochain atelier.</p>
+      <div id="desert-stage"><p>Traverse le désert jusqu’au drapeau de la Torah.</p><p id="level-hud" aria-label="Progression"></p><canvas id="level-game" width="800" height="450" aria-label="Niveau 1 : aventure dans le désert"></canvas><p id="level-status" role="status"></p></div><p id="world-placeholder" hidden>Ce monde sera ajouté lors d’un prochain atelier.</p>
       <button class="nav-button" id="retour-carte">← Retour à la carte</button>
+    </section>
+    <section id="torah-levels" class="screen" hidden aria-labelledby="torah-levels-title">
+      <h2 id="torah-levels-title" tabindex="-1">Les trois niveaux de Torah</h2>
+      <p id="torah-levels-progress"></p>
+      <div class="torah-level-list">
+        <button class="nav-button" id="torah-rejouer" type="button">1. Le désert de Sarah</button>
+        <button class="nav-button" id="torah-ouvrir-jerusalem" type="button">2. Vieille Jérusalem</button>
+        <button class="nav-button" id="torah-sinai" type="button" disabled>3. Mont Sinaï · Verrouillé</button>
+      </div>
+      <button class="nav-button" id="torah-levels-back" type="button">← Retour à la carte des mondes</button>
+    </section>
+    <section id="jerusalem" class="screen" hidden aria-labelledby="jerusalem-title">
+      <h2 id="jerusalem-title" tabindex="-1">Torah 2 · Vieille Jérusalem</h2>
+      <p>Franchis les obstacles et rejoins Yaacov au drapeau.</p>
+      <p id="jerusalem-hearts" aria-label="Cœurs restants"></p>
+      <canvas id="jerusalem-game" class="aventure-format" width="760" height="500" aria-label="Parcours de la Vieille Jérusalem"></canvas>
+      <p id="jerusalem-status" role="status"></p>
+      <button class="nav-button" id="jerusalem-retry" type="button" hidden>Réessayer</button>
+      <button class="nav-button" id="jerusalem-back" type="button">← Retour aux niveaux de Torah</button>
+    </section>
+    <section id="sinai" class="screen" hidden aria-labelledby="sinai-title">
+      <h2 id="sinai-title" tabindex="-1">Torah 3 · Mont Sinaï</h2>
+      <p>Gravis le mont Sinaï et rejoins Moché.</p>
+      <p id="sinai-hearts" aria-label="Cœurs restants"></p>
+      <canvas id="sinai-game" class="aventure-format" width="760" height="500" aria-label="Sentier du mont Sinaï"></canvas>
+      <p id="sinai-status" role="status"></p>
+      <button class="nav-button" id="sinai-retry" type="button" hidden>Réessayer</button>
+      <button class="nav-button" id="sinai-back" type="button">← Retour aux niveaux de Torah</button>
+    </section>
+    <section id="sous-sols" class="screen" hidden aria-labelledby="sous-sols-title">
+      <h2 id="sous-sols-title" tabindex="-1">Les sous-sols de Jérusalem</h2>
+      <p>Passage secret découvert. Rejoins la porte éclairée pour remonter.</p>
+      <canvas id="grotte-game" class="aventure-format" width="760" height="500" aria-label="Les voûtes sous Jérusalem"></canvas>
+      <button class="nav-button" id="grotte-back" type="button">Remonter à Jérusalem</button>
+    </section>
+    <section id="tables" class="screen" hidden aria-labelledby="tables-title">
+      <h2 id="tables-title" tabindex="-1">Les Tables de la Loi</h2>
+      <img class="aventure-illustration" src="assets/tables-de-la-loi.webp" alt="Deux tables de pierre dans une alcôve rocheuse au mont Sinaï.">
+      <p>La carte complète t’a mené jusqu’aux Tables de la Loi.</p>
+      <button class="nav-button" id="tables-back" type="button">← Retour à la carte des mondes</button>
+    </section>
+    <section id="sarah" class="screen" hidden aria-labelledby="sarah-title">
+      <h2 id="sarah-title" tabindex="-1">La rencontre avec Sarah</h2>
+      <div id="sarah-scene" class="sarah-scene">
+        <img id="rencontre-decor" class="sarah-backdrop" src="assets/sarah-oasis.webp" alt="Sarah attend devant sa tente, au bord de l’oasis.">
+        <canvas id="sarah-game" width="800" height="450" aria-label="Le chemin jusqu’à Sarah"></canvas>
+        <section id="sarah-quiz" class="sarah-quiz" hidden aria-labelledby="sarah-question">
+          <p id="sarah-count"></p>
+          <h3 id="sarah-question" tabindex="-1"></h3>
+          <div class="sarah-answers">
+            <button id="sarah-answer-0" type="button"></button>
+            <button id="sarah-answer-1" type="button"></button>
+            <button id="sarah-answer-2" type="button"></button>
+          </div>
+          <p id="sarah-feedback" role="status"></p>
+        </section>
+      </div>
+      <p id="sarah-walk-hint">Avance jusqu’à Sarah.</p>
+      <div id="sarah-cinematic" class="sarah-cinematic" hidden>
+        <div class="sarah-cinematic-frame">
+          <img id="rencontre-remise" src="assets/sarah-remet-la-carte-tenues.webp" alt="Sarah remet le premier fragment de la carte aux deux enfants.">
+        </div>
+        <button class="nav-button" id="sarah-reveal" type="button">Voir le fragment</button>
+      </div>
+      <section id="sarah-reward" class="sarah-reward" hidden aria-labelledby="sarah-reward-title">
+        <h3 id="sarah-reward-title" tabindex="-1">Premier fragment de la carte</h3>
+        <div id="carte-assemblee" class="carte-assemblee" role="img" aria-label="Le premier fragment représente le désert et son oasis.">
+          <img src="assets/carte-assemblee-piece-1.webp" alt="">
+          <img id="puzzle-piece-2" src="assets/carte-assemblee-piece-2.webp" alt="" hidden>
+          <img id="puzzle-piece-3" src="assets/carte-assemblee-piece-3.webp" alt="" hidden>
+          <span id="puzzle-missing-2" aria-hidden="true">Jérusalem</span>
+          <span id="puzzle-missing-3" class="puzzle-missing-3" aria-hidden="true">Pièce manquante<br>Mont Sinaï</span>
+        </div>
+        <p id="sarah-fragment-count"></p>
+        <button class="nav-button" id="suite-sinai" type="button" hidden>Continuer vers le mont Sinaï →</button>
+        <button class="nav-button" id="sarah-jerusalem" type="button">Continuer vers Vieille Jérusalem →</button>
+        <button class="nav-button" id="suivre-carte" type="button" hidden>Suivre la carte jusqu’aux Tables →</button>
+        <p id="carte-indication">Réunis les trois fragments pour trouver les Tables de la Loi.</p>
+      </section>
+      <button class="nav-button" id="sarah-back" type="button">← Retour à la carte des mondes</button>
     </section>
     <section class="touch-controls" aria-label="Commandes tactiles">
       <p class="touch-help">Maintiens une flèche pour avancer. Tu peux avancer et sauter en même temps !</p>
@@ -52,11 +133,22 @@
       </div></fieldset>
     </section>
 
+    <section id="options-jeu" aria-label="Options de la partie">
+      <button class="nav-button reset-link" id="recommencer" type="button" aria-expanded="false"
+        aria-controls="confirmer-recommencer">Recommencer à zéro</button>
+      <div id="confirmer-recommencer" hidden>
+        <p>Effacer les Maguen David, les fragments de carte et les mondes débloqués dans ce navigateur ?</p>
+        <button class="nav-button" id="annuler-recommencer" type="button">Annuler</button>
+        <button class="nav-button" id="valider-recommencer" type="button">Oui, recommencer</button>
+      </div>
+    </section>
   </main>
 
-  <script src="game.js"></script>
+  <script src="game.js?v=sinai-1"></script>
   <script src="mobile-controls.js"></script>
-  <script src="desert.js?v=torah-2"></script>
-  <script src="navigation.js?v=torah-2"></script>
+  <script src="desert.js?v=sarah"></script>
+  <script src="jerusalem.js?v=sinai-1"></script>
+  <script src="sarah.js?v=sinai-1"></script>
+  <script src="navigation.js?v=sinai-1"></script>
 </body>
 </html>

@@ -1,24 +1,47 @@
 // Shared movement across the welcome screen and the playable world-map stage.
 (() => {
-  const screens = { accueil: document.getElementById('accueil'), carte: document.getElementById('carte'), niveau: document.getElementById('niveau') };
+  const screens = { accueil: document.getElementById('accueil'), carte: document.getElementById('carte'), niveau: document.getElementById('niveau'), sarah: document.getElementById('sarah'),
+    'torah-levels': document.getElementById('torah-levels'), jerusalem: document.getElementById('jerusalem'), sinai: document.getElementById('sinai'),
+    'sous-sols': document.getElementById('sous-sols'), tables: document.getElementById('tables') };
   const controls = document.querySelector('.touch-controls');
   const status = document.getElementById('map-status');
+  const treasureButton = document.getElementById('voir-carte-tresor');
+  const resetOptions = document.getElementById('options-jeu');
+  const resetButton = document.getElementById('recommencer');
+  const resetConfirmation = document.getElementById('confirmer-recommencer');
+  const cancelReset = document.getElementById('annuler-recommencer');
+  const defaultMapMessage = status.textContent;
   window.talScreen = 'accueil';
   const SAVE_KEY = 'tal-kids-progress-v1';
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (_) {}
   const bounded = (value, fallback, max) => Number.isFinite(Number(value)) ? Math.max(0, Math.min(max, Math.floor(Number(value)))) : fallback;
-  const completed = [];
-  for (let id = 1; id <= 5 && Array.isArray(saved.completed) && saved.completed.includes(id); id++) completed.push(id);
   const torahTokens = new Set(Array.isArray(saved.torahTokens)
     ? saved.torahTokens.filter(id => Number.isInteger(id) && id >= 0 && id < 50) : []);
-  const state = { lives: bounded(saved.lives ?? 3, 3, 3), stars: bounded(saved.stars ?? 0, 0, 50), completed }; 
-  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, torahTokens: [...torahTokens] })); } catch (_) {} }
+  const treasureFragments = new Set(Array.isArray(saved.treasureFragments)
+    ? saved.treasureFragments.filter(id => Number.isInteger(id) && id >= 1 && id <= 3) : []);
+  const completed = [];
+  // Une ancienne version validait Torah dès le premier fragment de Sarah.
+  // On garde les fragments et les étoiles des anciennes parties.
+  const hasFullMap = () => [1, 2, 3].every(id => treasureFragments.has(id));
+  if (hasFullMap() && Array.isArray(saved.completed)) {
+    for (let id = 1; id <= 5 && saved.completed.includes(id); id++) completed.push(id);
+  }
+  const startingLives = 3;
+  const state = { lives: bounded(saved.lives ?? startingLives, startingLives, startingLives), stars: bounded(saved.stars ?? 0, 0, 50), completed };
+  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, torahTokens: [...torahTokens], treasureFragments: [...treasureFragments] })); } catch (_) {} }
   function renderHud() {
     document.getElementById('tal-hearts').textContent = Array.from({length:3}, (_,i)=>i<state.lives?'❤️':'🩶').join(' ');
     document.getElementById('tal-stars').textContent = `${state.stars} / 50`;
   }
   window.talProgress = {
+    getTreasureFragments: () => [...treasureFragments],
+    awardTorahFragment: (id = 1) => {
+      if (!Number.isInteger(id) || id < 1 || id > 3 || (id > 1 && !treasureFragments.has(id - 1))) return;
+      treasureFragments.add(id);
+      if (hasFullMap()) window.talProgress.completeWorld(1);
+      else persist();
+    },
     get: () => ({lives:state.lives, stars:state.stars, completed:[...state.completed]}),
     getTorahTokens: () => [...torahTokens],
     collectTorahToken: id => {
@@ -32,7 +55,7 @@
     addStars: n => { if (!Number.isFinite(n) || n<=0) return; state.stars=Math.min(50,state.stars+Math.floor(n)); persist();renderHud(); },
     loseLife: () => { state.lives=Math.max(0,state.lives-1);persist();renderHud(); },
     restoreLife: () => { state.lives=Math.min(3,state.lives+1);persist();renderHud(); },
-    completeWorld: id => { if (!Number.isInteger(id)||id<1||id>5 || (id>1&&!state.completed.includes(id-1))) return false; if(!state.completed.includes(id))state.completed.push(id);persist();window.talUpdatePortalLights?.();return true; },
+    completeWorld: id => { if (!Number.isInteger(id)||id<1||id>5 || (id===1&&!hasFullMap()) || (id>1&&!state.completed.includes(id-1))) return false; if(!state.completed.includes(id))state.completed.push(id);persist();window.talUpdatePortalLights?.();return true; },
     isUnlocked: id => Number.isInteger(id) && id >= 1 && id <= 5 && (id === 1 || state.completed.includes(id-1)),
     isCompleted: id => state.completed.includes(id)
   };
@@ -43,10 +66,18 @@
     mapWasUp.fille = mapWasUp.garcon = false;
     document.querySelectorAll('.is-pressed').forEach(button => button.classList.remove('is-pressed'));
   }
+  function setResetConfirmation(open) {
+    resetConfirmation.hidden = !open;
+    resetButton.setAttribute('aria-expanded', String(open));
+  }
   function show(name) {
     Object.entries(screens).forEach(([id, element]) => element.hidden = id !== name);
     window.talScreen = name;
-    controls.hidden = name === 'niveau' && document.getElementById('desert-stage').hidden;
+    controls.hidden = name === 'torah-levels' || name === 'tables' ||
+      (name === 'niveau' && document.getElementById('desert-stage').hidden);
+    resetOptions.hidden = name !== 'accueil' && name !== 'carte';
+    setResetConfirmation(false);
+    if (name === 'carte') treasureButton.hidden = !treasureFragments.has(1);
     resetInputs();
   }
   window.talOpenMap = () => {
@@ -57,20 +88,145 @@
     show('carte');
     window.talUpdatePortalLights?.();
   };
-  window.talEnterWorld = (world) => {
-    if (window.talScreen !== 'carte') return;
-    if (!window.talProgress.isUnlocked(world)) { status.textContent='Ce monde est encore verrouillé !'; return; }
+  function showTorahLevels() {
+    const count = treasureFragments.size;
+    document.getElementById('torah-levels-progress').textContent = `${count} fragment${count === 1 ? '' : 's'} sur 3`;
+    document.getElementById('torah-ouvrir-jerusalem').disabled = !treasureFragments.has(1);
+    const sinai = document.getElementById('torah-sinai');
+    sinai.disabled = !treasureFragments.has(2);
+    sinai.textContent = sinai.disabled ? '3. Mont Sinaï · Verrouillé' : '3. Mont Sinaï';
+    show('torah-levels');
+    document.getElementById('torah-levels-title').focus();
+  }
+  function openJerusalem() {
+    if (!treasureFragments.has(1)) return;
+    window.talLeaveSarah();
+    show('jerusalem');
+    window.talStartJerusalem();
+    document.getElementById('jerusalem-title').focus();
+  }
+  function openSinai() {
+    if (!treasureFragments.has(2)) return;
+    window.talLeaveSarah();
+    show('sinai');
+    window.talStartSinai();
+    document.getElementById('sinai-title').focus();
+  }
+  function startWorld(world) {
     document.getElementById('world-title').textContent = `Monde ${world} — ${portalNames[world-1]}`;
     document.getElementById('desert-stage').hidden = world !== 1;
     document.getElementById('world-placeholder').hidden = world === 1;
     if (world === 1) window.talStartDesert();
     show('niveau');
+  }
+  window.talEnterWorld = (world) => {
+    if (window.talScreen !== 'carte') return;
+    if (!window.talProgress.isUnlocked(world)) {
+      status.textContent = 'Ce monde est encore verrouillé !';
+      return;
+    }
+    if (world === 1 && treasureFragments.has(1)) showTorahLevels();
+    else startWorld(world);
   };
-  document.getElementById('retour-accueil').addEventListener('click', () => {
+  function returnToHome() {
     for (const [p,x] of [[fille,160],[garcon,550]]) {
       p.x=x; p.y=sol-p.hauteur; p.vx=p.vy=0; p.auSol=true; p.special=null;
     }
     show('accueil');
+  }
+  document.getElementById('retour-accueil').addEventListener('click', returnToHome);
+  resetButton.addEventListener('click', () => {
+    const open = resetConfirmation.hidden;
+    setResetConfirmation(open);
+    if (open) cancelReset.focus();
   });
-  document.getElementById('retour-carte').addEventListener('click', () => { for (const [p,x] of [[fille, MAP_PORTALS[0]-70],[garcon, MAP_PORTALS[0]+20]]) { p.x=x; p.y=MAP_GROUND-p.hauteur; p.vx=p.vy=0; p.auSol=true; p.special=null; } show('carte'); window.talUpdatePortalLights(); });
+  cancelReset.addEventListener('click', () => {
+    setResetConfirmation(false);
+    resetButton.focus();
+  });
+  document.getElementById('valider-recommencer').addEventListener('click', () => {
+    if (resetOptions.hidden || resetConfirmation.hidden) return;
+    window.talLeaveSarah();
+    state.lives = startingLives;
+    state.stars = 0;
+    completed.length = 0;
+    torahTokens.clear();
+    treasureFragments.clear();
+    treasureButton.hidden = true;
+    status.textContent = defaultMapMessage;
+    persist();
+    renderHud();
+    window.talUpdatePortalLights();
+    returnToHome();
+    document.getElementById('titre-jeu').focus();
+  });
+  function returnToMap() {
+    for (const [p, x] of [[fille, MAP_PORTALS[0] - 70], [garcon, MAP_PORTALS[0] + 20]]) {
+      p.x = x;
+      p.y = MAP_GROUND - p.hauteur;
+      p.vx = p.vy = 0;
+      p.auSol = true;
+      p.special = null;
+    }
+    show('carte');
+    window.talUpdatePortalLights();
+  }
+  window.talMeetSarah = () => {
+    if (window.talScreen !== 'niveau') return;
+    show('sarah');
+    window.talStartSarah(1);
+  };
+  window.talMeetYaacov = () => {
+    if (window.talScreen !== 'jerusalem') return;
+    show('sarah');
+    window.talStartSarah(2);
+  };
+  window.talMeetMoise = () => {
+    if (window.talScreen !== 'sinai') return;
+    show('sarah');
+    window.talStartSarah(3);
+  };
+  window.talEnterJerusalemCave = () => {
+    if (window.talScreen !== 'jerusalem') return;
+    show('sous-sols');
+    window.talStartCave();
+    document.getElementById('sous-sols-title').focus();
+  };
+  window.talExitJerusalemCave = () => {
+    if (window.talScreen !== 'sous-sols') return;
+    show('jerusalem');
+    window.talResumeJerusalem();
+    document.getElementById('jerusalem-title').focus();
+  };
+  window.talSetSarahControls = visible => {
+    if (window.talScreen !== 'sarah') return;
+    resetInputs();
+    controls.hidden = !visible;
+  };
+  treasureButton.addEventListener('click', () => {
+    if (window.talScreen !== 'carte' || !treasureFragments.has(1)) return;
+    show('sarah');
+    window.talShowTorahFragment();
+  });
+  document.getElementById('torah-rejouer').addEventListener('click', () => startWorld(1));
+  document.getElementById('torah-ouvrir-jerusalem').addEventListener('click', openJerusalem);
+  document.getElementById('sarah-jerusalem').addEventListener('click', openJerusalem);
+  document.getElementById('jerusalem-back').addEventListener('click', showTorahLevels);
+  document.getElementById('torah-sinai').addEventListener('click', openSinai);
+  document.getElementById('suite-sinai').addEventListener('click', openSinai);
+  document.getElementById('grotte-back').addEventListener('click', window.talExitJerusalemCave);
+  document.getElementById('suivre-carte').addEventListener('click', () => {
+    if (window.talScreen !== 'sarah' || !hasFullMap()) return;
+    window.talLeaveSarah();
+    show('tables');
+    document.getElementById('tables-title').focus();
+  });
+  document.getElementById('tables-back').addEventListener('click', returnToMap);
+  document.getElementById('sinai-back').addEventListener('click', showTorahLevels);
+  document.getElementById('torah-levels-back').addEventListener('click', returnToMap);
+  document.getElementById('retour-carte').addEventListener('click', returnToMap);
+  document.getElementById('sarah-back').addEventListener('click', () => {
+    window.talLeaveSarah();
+    returnToMap();
+  });
 })();

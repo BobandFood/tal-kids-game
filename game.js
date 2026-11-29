@@ -106,6 +106,7 @@ function avancerSpecial(p, delta) {
   p.animTick = p.movingTicks = p.landing = 0;
 }
 window.addEventListener("keydown", (e) => {
+  if (window.talScreen === "sarah" && !window.talSarahWalking()) return;
   const firstPress = !touches[e.code] && !e.repeat;
   if (firstPress && e.code === "KeyS") commencerSpecial(fille);
   if (firstPress && e.code === "ArrowDown") commencerSpecial(garcon);
@@ -232,6 +233,20 @@ function dessiner(now) {
     return;
   }
   if (window.talScreen === 'niveau') { if (!document.getElementById('desert-stage').hidden) window.talDrawDesert(delta); requestAnimationFrame(dessiner); return; }
+  if (window.talScreen === 'jerusalem' || window.talScreen === 'sinai' || window.talScreen === 'sous-sols') {
+    window.talDrawJerusalem(delta);
+    requestAnimationFrame(dessiner);
+    return;
+  }
+  if (window.talScreen === 'torah-levels' || window.talScreen === 'tables') {
+    requestAnimationFrame(dessiner);
+    return;
+  }
+  if (window.talScreen === 'sarah') {
+    window.talDrawSarah(delta);
+    requestAnimationFrame(dessiner);
+    return;
+  }
   ctx = accueilCtx;
   // Update after rendering so every action starts on its first pose.
 

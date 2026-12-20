@@ -6,11 +6,11 @@ function start(initial) {
  const desertTransforms = [];
  const timers = new Map();
  let timerId = 0;
- function el(id) { return elements[id] ||= {id, width:['jerusalem-game','sinai-game','grotte-game'].includes(id)?760:800, height:['jerusalem-game','sinai-game','grotte-game'].includes(id)?500:450, hidden:false, textContent:'', style:{}, dataset:{}, children:[], focus(){}, classList:{toggle(){}, remove(){}, add(){}}, setAttribute(){}, appendChild(x){this.children.push(x)}, addEventListener(name, fn){this[name]=fn}, getContext(){return {setTransform(){},clearRect(){},save(){},restore(){},scale(){},translate(x){if (id === 'level-game') desertTransforms.push(x)},fillRect(){},fillText(){},drawImage(){}}}}; }
+ function el(id) { return elements[id] ||= {id, width:['jerusalem-game','sinai-game','grotte-game','maths-aventure-game'].includes(id)?760:800, height:['jerusalem-game','sinai-game','grotte-game','maths-aventure-game'].includes(id)?500:450, hidden:false, textContent:'', style:{}, dataset:{}, children:[], focus(){}, classList:{toggle(){}, remove(){}, add(){}}, setAttribute(){}, appendChild(x){this.children.push(x)}, addEventListener(name, fn){this[name]=fn}, getContext(){return {setTransform(){},clearRect(){},save(){},restore(){},scale(){},translate(x){if (id === 'level-game') desertTransforms.push(x)},fillRect(){},fillText(){},drawImage(){}}}}; }
  let saved=initial;
  const context={console,setTimeout: fn => { timers.set(++timerId, fn); return timerId; },clearTimeout: id => timers.delete(id),document:{getElementById:el,querySelector:()=>el('controls'),querySelectorAll:()=>[],createElement:()=>el(Math.random()),addEventListener(){}},localStorage:{getItem:()=>saved,setItem:(_,value)=>{saved=value}},Image:class {constructor(){this.complete=true;this.naturalWidth=1536;this.naturalHeight=1024}},requestAnimationFrame(fn){context.nextFrame=fn},addEventListener(name,fn){(events[name] ||= []).push(fn)}};
  context.window=context; vm.createContext(context);
- for(const f of ['game.js','mobile-controls.js','desert.js','jerusalem.js','sarah.js','navigation.js'])vm.runInContext(fs.readFileSync(f,'utf8'),context,{filename:f});
+ for(const f of ['game.js','mobile-controls.js','desert.js','maths-data.js','jerusalem.js','sarah.js','navigation.js'])vm.runInContext(fs.readFileSync(f,'utf8').replace('  let activeMath = 0;', '  window.testMathRoutes = mathRoutes; let activeMath = 0;'),context,{filename:f});
  return {context,events,elements,desertTransforms,timers,save:()=>saved, eval:s=>vm.runInContext(s,context)};
 }
 let t=start(); let w=t.context;
@@ -32,6 +32,8 @@ t=start(t.save()); w=t.context;
 assert.equal(w.talProgress.isUnlocked(2),true); assert.equal(w.talProgress.get().stars,7); assert.equal(w.talProgress.get().lives,2);
 assert.equal(t.elements['tal-stars'].textContent,'7 / 50');
 assert.equal(w.talProgress.isUnlocked(6),false);
+assert.equal(w.talProgress.completeWorld(2),false);
+for (let id=1;id<=3;id++) w.talProgress.awardMathFragment(id);
 for(let id=2;id<=5;id++) assert.equal(w.talProgress.completeWorld(id),true);
 assert.deepEqual(t.elements['portal-locks'].children.map(x=>x.hidden),[true,true,true,true,true]);
 t=start(JSON.stringify({completed:[2,4],stars:'bad',lives:'bad'})); w=t.context;
@@ -185,7 +187,7 @@ clickReset('recommencer');
 clickReset('valider-recommencer');
 assert.equal(reset.context.talScreen, 'accueil');
 assert.deepEqual(JSON.parse(reset.save()), {
- lives: 3, stars: 0, completed: [], torahTokens: [], treasureFragments: []
+ lives: 3, stars: 0, completed: [], torahTokens: [], treasureFragments: [], mathFragments: []
 });
 const fresh = start(reset.save());
 fresh.context.talOpenMap();
@@ -284,3 +286,107 @@ legacy.elements['suivre-carte'].click();
 assert.equal(legacy.context.talScreen, 'tables');
 assert.equal(start(legacy.save()).context.talProgress.isUnlocked(2), true);
 console.log('Tests réussis : anciennes sauvegardes, Jérusalem, fossés, sous-sols, quiz de Yaacov et Moché, carte complète et Tables de la Loi.');
+
+// Mathématiques: preserve Torah's save, unlock each level in sequence and reveal one map.
+const maths = start(JSON.stringify({ completed: [1], treasureFragments: [1,2,3], stars: 12 }));
+const mw = maths.context;
+const clickMath = id => maths.elements[id].click();
+assert.equal(mw.talProgress.isUnlocked(2), true);
+assert.equal(mw.talProgress.isUnlocked(3), false);
+mw.talProgress.awardMathFragment(2);
+assert.deepEqual(Array.from(mw.talProgress.getMathFragments()), []);
+mw.talOpenMap();
+mw.talEnterWorld(2);
+assert.equal(mw.talScreen, 'maths-levels');
+assert.equal(maths.elements['maths-level-2'].disabled, true);
+
+for (let level = 1; level <= 3; level++) {
+  if (level === 1) clickMath('maths-level-1');
+  else clickMath('suite-maths');
+  assert.equal(mw.talScreen, 'maths-aventure');
+  const config = maths.eval(`mathLevels[${level - 1}]`);
+  assert.equal(config.drawing.patrols.length, 6);
+  assert.equal(config.drawing.patrols.filter(p => p[0] === 0).length, 3);
+  assert.equal(config.drawing.patrols.filter(p => p[0] === 1).length, 3);
+  assert.equal(config.drawing.stars.length, 5);
+  const scale = 500 / config.drawing.height;
+  const floor = config.drawing.floor * scale;
+  const gap = (config.drawing.ground[0][1] + config.drawing.ground[1][0]) / 2 * scale;
+  assert.equal(config.drawing.hazards, undefined);
+  const moveTo = (x, y=floor) => maths.eval(`garcon.x=${x}-garcon.largeur/2; garcon.y=${y}-garcon.hauteur; garcon.vy=0; garcon.auSol=true; garcon.special=null;`);
+  assert.equal(maths.elements['maths-aventure-score'].textContent, '✡ 0 / 5');
+  moveTo(gap);
+  for (let t=0;t<70;t++) mw.talDrawJerusalem(16);
+  assert.match(maths.elements['maths-aventure-hearts'].textContent, /Garçon ❤️❤️❤️❤️🩶/);
+  const [starX,starY] = config.drawing.stars[0];
+  moveTo(starX*scale, starY*scale + 50);
+  mw.talDrawJerusalem(16);
+  assert.equal(maths.elements['maths-aventure-score'].textContent, '✡ 1 / 5');
+  moveTo(config.drawing.width * scale - 80);
+  mw.talDrawJerusalem(16);
+  assert.equal(mw.talScreen, 'sarah');
+  maths.eval('garcon.x=582;');
+  mw.talDrawSarah(16);
+  assert.match(maths.elements['sarah-count'].textContent, /Question 1 sur 3/);
+  const first = config.questions[0].correct;
+  clickMath('sarah-answer-' + ((first + 1) % 3));
+  assert.match(maths.elements['sarah-feedback'].textContent, /Essaie encore/);
+  assert.equal(mw.talProgress.getMathFragments().length, level-1);
+  for (const question of config.questions) clickMath('sarah-answer-' + question.correct);
+  assert.equal(mw.talProgress.getMathFragments().length, level);
+  assert.equal(maths.elements['rencontre-remise'].src, 'assets/maths-' + config.id + '-remise.webp');
+  clickMath('sarah-reveal');
+  assert.equal(maths.elements['sarah-fragment-count'].textContent, level + (level === 1 ? ' pièce sur 3' : ' pièces sur 3'));
+  assert.equal(maths.elements['puzzle-piece-1'].src, 'assets/maths-carte-piece-1.webp');
+  assert.equal(maths.elements['puzzle-piece-2'].hidden, level < 2);
+  assert.equal(maths.elements['puzzle-piece-3'].hidden, level < 3);
+  assert.equal(mw.talProgress.isUnlocked(3), level === 3);
+  assert.equal(maths.elements['ouvrir-tresor-maths'].hidden, level < 3);
+}
+clickMath('ouvrir-tresor-maths');
+assert.equal(mw.talScreen, 'maths-tresor');
+clickMath('maths-tresor-back');
+assert.equal(mw.talScreen, 'carte');
+const mathReload = start(maths.save());
+assert.deepEqual(Array.from(mathReload.context.talProgress.getMathFragments()), [1,2,3]);
+assert.deepEqual(Array.from(mathReload.context.talProgress.getTreasureFragments()), [1,2,3]);
+assert.equal(mathReload.context.talProgress.get().stars, 12);
+assert.equal(mathReload.context.talProgress.isUnlocked(3), true);
+mathReload.context.talOpenMap();
+mathReload.elements['voir-carte-maths'].click();
+assert.equal(mathReload.elements['puzzle-piece-1'].src, 'assets/maths-carte-piece-1.webp');
+mathReload.elements['sarah-back'].click();
+mathReload.elements['voir-carte-tresor'].click();
+assert.equal(mathReload.elements['puzzle-piece-1'].src, 'assets/carte-assemblee-piece-1.webp');
+console.log('Tests réussis : trois niveaux de Mathématiques, 18 ennemis, cœurs, étoiles, neuf questions, carte séparée et sauvegarde.');
+
+// Each enemy's ranged attack really fires and costs a heart.
+for (let level = 1; level <= 3; level++) {
+  for (const [kind,type] of ['rose','tulipe','ballon','ballon','poussiere','laser'].slice((level-1)*2,level*2).entries()) {
+    const shot = start(JSON.stringify({completed:[1], treasureFragments:[1,2,3], mathFragments:Array.from({length:level-1},(_,i)=>i+1)}));
+    shot.context.talOpenMap();
+    shot.context.talEnterWorld(2);
+    shot.elements['maths-level-'+level].click();
+    shot.eval(`var route = testMathRoutes[${level-1}];
+      var enemy = route.enemies[${kind}];
+      for (const foe of route.enemies) foe.defeated = foe !== enemy;
+      enemy.x = enemy.from = enemy.to = 155;
+      enemy.cooldown = 0;
+      var target = route.players[1];
+      var other = route.players[0];
+      other.hero.x = 0;
+      target.hero.x = 65 - target.hero.largeur/2;
+      target.hero.y = route.groundY - target.hero.hauteur;
+      target.hero.vy = 0;
+      target.hero.auSol = true;
+      var seen = false;
+      for (let tick=0;tick<100;tick++) {
+        talDrawJerusalem(16);
+        if (route.projectiles.some(p => p.type === '${type}')) seen = true;
+        if (target.hearts < 5) break;
+      }`);
+    assert.equal(shot.eval('seen'),true,type+' tir');
+    assert.equal(shot.eval('target.hearts'),4,type+' dégâts');
+  }
+}
+console.log('Tests réussis : les six ennemis types tirent et leurs projectiles retirent un cœur.');

@@ -220,3 +220,7 @@ button:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .puzzle-terminer #puzzle-piece-3 { animation: none; }
 }
+
+#maths-levels, #maths-aventure, #maths-tresor { max-width: 800px; padding: 12px; }
+#maths-aventure-hearts, #maths-aventure-score { display: inline-block; margin: 3px 8px; }
+#maths-aventure-score { color: #ffd68c; font-weight: bold; }

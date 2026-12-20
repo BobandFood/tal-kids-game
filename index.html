@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Tal Kids Game</title>
-  <link rel="stylesheet" href="style.css?v=sinai-1">
+  <link rel="stylesheet" href="style.css?v=maths-2">
 </head>
 <body>
   <main>
@@ -29,7 +29,8 @@
         <canvas id="map-game" width="1200" height="400" aria-label="Les personnages se déplacent sur le chemin des cinq mondes"></canvas>
       </div>
       <p id="map-status" role="status">Déplace les personnages sur le chemin. Devant Torah, appuie sur W (fille) ou ↑ (garçon) pour entrer. Les autres portails sont verrouillés.</p>
-      <button class="nav-button" id="voir-carte-tresor" hidden>Carte au trésor</button>
+      <button class="nav-button" id="voir-carte-tresor" hidden>Carte au trésor de Torah</button>
+      <button class="nav-button" id="voir-carte-maths" hidden>Carte au trésor des maths</button>
       <button class="nav-button" id="retour-accueil">← Retour à l’accueil</button>
     </section>
     <section id="niveau" class="screen" hidden aria-label="Monde Torah">
@@ -46,6 +47,26 @@
         <button class="nav-button" id="torah-sinai" type="button" disabled>3. Mont Sinaï · Verrouillé</button>
       </div>
       <button class="nav-button" id="torah-levels-back" type="button">← Retour à la carte des mondes</button>
+    </section>
+    <section id="maths-levels" class="screen" hidden aria-labelledby="maths-levels-title">
+      <h2 id="maths-levels-title" tabindex="-1">Les trois niveaux de Mathématiques</h2>
+      <p id="maths-levels-progress"></p>
+      <div class="torah-level-list">
+        <button class="nav-button" id="maths-level-1" type="button">1. Le jardin enchanté</button>
+        <button class="nav-button" id="maths-level-2" type="button" disabled>2. Le stade de football · Verrouillé</button>
+        <button class="nav-button" id="maths-level-3" type="button" disabled>3. La station spatiale · Verrouillé</button>
+      </div>
+      <button class="nav-button" id="maths-levels-back" type="button">← Retour à la carte des mondes</button>
+    </section>
+    <section id="maths-aventure" class="screen" hidden aria-labelledby="maths-aventure-title">
+      <h2 id="maths-aventure-title" tabindex="-1">Mathématiques</h2>
+      <p>Franchis les obstacles et rejoins le drapeau.</p>
+      <p id="maths-aventure-hearts" aria-label="Cœurs restants"></p>
+      <p id="maths-aventure-score" aria-label="Maguen David collectés">✡ 0 / 5</p>
+      <canvas id="maths-aventure-game" class="aventure-format" width="760" height="500" aria-label="Parcours de Mathématiques"></canvas>
+      <p id="maths-aventure-status" role="status"></p>
+      <button class="nav-button" id="maths-aventure-retry" type="button" hidden>Réessayer</button>
+      <button class="nav-button" id="maths-aventure-back" type="button">← Retour aux niveaux de Mathématiques</button>
     </section>
     <section id="jerusalem" class="screen" hidden aria-labelledby="jerusalem-title">
       <h2 id="jerusalem-title" tabindex="-1">Torah 2 · Vieille Jérusalem</h2>
@@ -77,6 +98,12 @@
       <p>La carte complète t’a mené jusqu’aux Tables de la Loi.</p>
       <button class="nav-button" id="tables-back" type="button">← Retour à la carte des mondes</button>
     </section>
+    <section id="maths-tresor" class="screen" hidden aria-labelledby="maths-tresor-title">
+      <h2 id="maths-tresor-title" tabindex="-1">Les outils de gravure</h2>
+      <img class="aventure-illustration" src="assets/maths-tresor-gravure.webp" alt="Un coffre contenant un maillet, des ciseaux de graveur et un stylet pour graver la pierre.">
+      <p>Bravo ! Ces outils permettront de graver sur la pierre des Tables de la Loi.</p>
+      <button class="nav-button" id="maths-tresor-back" type="button">← Retour à la carte des mondes</button>
+    </section>
     <section id="sarah" class="screen" hidden aria-labelledby="sarah-title">
       <h2 id="sarah-title" tabindex="-1">La rencontre avec Sarah</h2>
       <div id="sarah-scene" class="sarah-scene">
@@ -103,7 +130,7 @@
       <section id="sarah-reward" class="sarah-reward" hidden aria-labelledby="sarah-reward-title">
         <h3 id="sarah-reward-title" tabindex="-1">Premier fragment de la carte</h3>
         <div id="carte-assemblee" class="carte-assemblee" role="img" aria-label="Le premier fragment représente le désert et son oasis.">
-          <img src="assets/carte-assemblee-piece-1.webp" alt="">
+          <img id="puzzle-piece-1" src="assets/carte-assemblee-piece-1.webp" alt="">
           <img id="puzzle-piece-2" src="assets/carte-assemblee-piece-2.webp" alt="" hidden>
           <img id="puzzle-piece-3" src="assets/carte-assemblee-piece-3.webp" alt="" hidden>
           <span id="puzzle-missing-2" aria-hidden="true">Jérusalem</span>
@@ -113,6 +140,8 @@
         <button class="nav-button" id="suite-sinai" type="button" hidden>Continuer vers le mont Sinaï →</button>
         <button class="nav-button" id="sarah-jerusalem" type="button">Continuer vers Vieille Jérusalem →</button>
         <button class="nav-button" id="suivre-carte" type="button" hidden>Suivre la carte jusqu’aux Tables →</button>
+        <button class="nav-button" id="suite-maths" type="button" hidden>Continuer →</button>
+        <button class="nav-button" id="ouvrir-tresor-maths" type="button" hidden>Découvrir les outils de gravure →</button>
         <p id="carte-indication">Réunis les trois fragments pour trouver les Tables de la Loi.</p>
       </section>
       <button class="nav-button" id="sarah-back" type="button">← Retour à la carte des mondes</button>
@@ -144,11 +173,12 @@
     </section>
   </main>
 
-  <script src="game.js?v=sinai-1"></script>
+  <script src="game.js?v=maths-2"></script>
   <script src="mobile-controls.js"></script>
   <script src="desert.js?v=sarah"></script>
-  <script src="jerusalem.js?v=sinai-1"></script>
-  <script src="sarah.js?v=sinai-1"></script>
-  <script src="navigation.js?v=sinai-1"></script>
+  <script src="maths-data.js?v=maths-2"></script>
+  <script src="jerusalem.js?v=maths-2"></script>
+  <script src="sarah.js?v=maths-2"></script>
+  <script src="navigation.js?v=maths-2"></script>
 </body>
 </html>

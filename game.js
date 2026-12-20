@@ -233,12 +233,12 @@ function dessiner(now) {
     return;
   }
   if (window.talScreen === 'niveau') { if (!document.getElementById('desert-stage').hidden) window.talDrawDesert(delta); requestAnimationFrame(dessiner); return; }
-  if (window.talScreen === 'jerusalem' || window.talScreen === 'sinai' || window.talScreen === 'sous-sols') {
+  if (window.talScreen === 'jerusalem' || window.talScreen === 'sinai' || window.talScreen === 'sous-sols' || window.talScreen === 'maths-aventure') {
     window.talDrawJerusalem(delta);
     requestAnimationFrame(dessiner);
     return;
   }
-  if (window.talScreen === 'torah-levels' || window.talScreen === 'tables') {
+  if (window.talScreen === 'torah-levels' || window.talScreen === 'maths-levels' || window.talScreen === 'maths-tresor' || window.talScreen === 'tables') {
     requestAnimationFrame(dessiner);
     return;
   }

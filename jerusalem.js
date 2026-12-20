@@ -6,6 +6,16 @@
     return result;
   };
   const flag = image('torah-drapeau-arrivee.png');
+  const projectileArt = {
+    rose: image('maths-tir-rose.webp'),
+    tulipe: image('maths-tir-tulipe.webp'),
+    ballon: image('maths-tir-ballon.webp'),
+    poussiere: image('maths-tir-poussiere.webp')
+  };
+  const projectileSpeed = { rose: 155, tulipe: 155, ballon: 175, poussiere: 145, laser: 220 };
+  const projectileSizes = { rose: 34, tulipe: 34, ballon: 26, poussiere: 36, laser: 31 };
+  const star = image('maguen-david-plein.png');
+  const mathFlag = image('maths-drapeau.webp');
   const caveArt = image('jerusalem-sous-sols.webp');
   const caveCanvas = get('grotte-game');
   const caveView = caveCanvas.getContext('2d');
@@ -32,9 +42,12 @@
     return { stage, view: stage.getContext('2d'), hud: get(id + '-hearts'), status: get(id + '-status'),
       retry: get(id + '-retry'), backdrop: image(source), groundY, worldWidth, surfaces,
       secret: drawing.secret?.map(x => x * scale), finish, finishX: worldWidth - 90,
+      math: drawing.math, startOffset: drawing.startOffset ?? 49, fallY: drawing.fallDepth ? groundY + drawing.fallDepth * scale : stage.height + 29,
+      projectiles: [],
+      stars: (drawing.stars ?? []).map(([x,y]) => ({ x:x * scale,y:y * scale,collected:false })),
       players: people.map(([hero, keys, name, start]) => ({ hero, keys, name, start })),
-      enemies: drawing.enemies.map(([art, from, to, height, speed]) => ({
-        art, from: from * scale, to: to * scale, height, speed
+      enemies: drawing.enemies.map(([art, from, to, height, speed, attack]) => ({
+        art, from: from * scale, to: to * scale, height, speed, attack
       })) };
   }
 
@@ -58,6 +71,19 @@
       [pharaoh, 684, 722, 68, .72], [rival, 925, 989, 73, .76]]
   }, () => window.talMeetMoise());
 
+  const mathRoutes = mathLevels.map((level, index) => {
+    const monsters = [image(`maths-${level.id}-ennemi-1.webp`), image(`maths-${level.id}-ennemi-2.webp`)];
+    return route('maths-aventure', `maths-${level.id}-route.webp`, {
+      ...level.drawing,
+      math: true,
+      enemies: level.drawing.patrols.map(([kind, from, to]) =>
+        [monsters[kind], from, to, kind === 0 ? 55 : 64, kind === 0 ? .85 : .69, level.attacks[kind]])
+    }, () => window.talMeetMathHero(index + 1));
+  });
+  let activeMath = 0;
+  function renderStars(level) {
+    if (level.math) get('maths-aventure-score').textContent = `✡ ${level.stars.filter(star => star.collected).length} / ${level.stars.length}`;
+  }
   const center = hero => hero.x + hero.largeur / 2;
   const feet = hero => hero.y + hero.hauteur;
   function position(hero, middle, floor) {
@@ -77,18 +103,24 @@
     for (const p of level.players) {
       p.hearts = 5;
       p.shield = 0;
-      p.checkpoint = p.start + p.hero.largeur / 2;
-      position(p.hero, p.checkpoint, level.groundY);
+      p.checkpoint = (level.math ? Math.max(0, p.start - level.startOffset) : p.start) + p.hero.largeur / 2;
+      p.checkpointY = level.groundY;
+      position(p.hero, p.checkpoint, p.checkpointY);
     }
-    for (const enemy of level.enemies) {
+    level.projectiles.length = 0;
+    for (const [index, enemy] of level.enemies.entries()) {
       enemy.x = enemy.to;
       enemy.direction = -1;
       enemy.step = 0;
       enemy.defeated = false;
+      enemy.cooldown = 1600 + index * 130;
+      enemy.windup = 0;
     }
     level.retry.hidden = true;
     level.status.textContent = '';
+    for (const star of level.stars) star.collected = false;
     hearts(level);
+    renderStars(level);
   }
   function hurt(level, p, fall = false) {
     if (!p.hearts || (p.shield && !fall)) return;
@@ -102,7 +134,7 @@
     const oldFeet = feet(hero);
     p.shield = Math.max(0, p.shield - delta);
     const speed = hero.vitesse;
-    hero.vitesse *= .62;
+    hero.vitesse *= level.math ? .7 : .62;
     deplacer(hero, ...p.keys, Infinity, level.worldWidth);
     hero.vitesse = speed;
     if (hero.special) avancerSpecial(hero, delta);
@@ -124,8 +156,18 @@
       hero.y = landing.top - hero.hauteur;
       hero.auSol = true;
       hero.vy = 0;
-      if (landing.ground && center(hero) >= landing.left + 24 && center(hero) <= landing.right - 25) {
+      const margin = level.math && !landing.ground ? 12 : 24;
+      if ((landing.ground || level.math) && center(hero) >= landing.left + margin &&
+          center(hero) <= landing.right - margin) {
         p.checkpoint = center(hero);
+        p.checkpointY = landing.top;
+      }
+    }
+    for (const star of level.stars) {
+      if (!star.collected && Math.abs(center(hero) - star.x) < 35 &&
+          star.y >= hero.y + 18 && star.y <= feet(hero) + 10) {
+        star.collected = true;
+        renderStars(level);
       }
     }
     if (level.secret && !level.secretSeen && feet(hero) > level.groundY + 87 &&
@@ -134,9 +176,9 @@
       window.talEnterJerusalemCave();
       return;
     }
-    if (feet(hero) > level.stage.height + 29) {
+    if (feet(hero) > level.fallY) {
       hurt(level, p, true);
-      position(hero, p.checkpoint, level.groundY);
+      position(hero, p.checkpoint, p.checkpointY);
       return;
     }
     if (Math.abs(center(hero) - oldX) > .01) level.leader = hero;
@@ -145,8 +187,16 @@
   function patrol(level, previous, delta) {
     for (const enemy of level.enemies) {
       if (enemy.defeated) continue;
-      enemy.x += enemy.speed * enemy.direction;
-      if (enemy.x <= enemy.from || enemy.x >= enemy.to) enemy.direction *= -1;
+      if (!enemy.windup) {
+        enemy.x += enemy.speed * enemy.direction;
+        if (enemy.x <= enemy.from) {
+          enemy.x = enemy.from;
+          enemy.direction = 1;
+        } else if (enemy.x >= enemy.to) {
+          enemy.x = enemy.to;
+          enemy.direction = -1;
+        }
+      }
       enemy.step += delta;
       const top = level.groundY - enemy.height;
       for (const [p, previousFeet] of previous) {
@@ -163,6 +213,81 @@
       }
     }
   }
+  // Shots are intentionally slow and telegraphed so the children can jump over them.
+  function updateProjectiles(level, delta) {
+    for (const enemy of level.enemies) {
+      if (enemy.defeated || !enemy.attack) continue;
+      enemy.cooldown = Math.max(0, enemy.cooldown - delta);
+      if (enemy.windup > 0) {
+        enemy.windup -= delta;
+        if (enemy.windup <= 0) {
+          const type = enemy.attack;
+          level.projectiles.push({
+            type, x: enemy.x + enemy.direction * 20,
+            y: level.groundY - (type === 'ballon' ? 19 : 39),
+            direction: enemy.direction, age: 0
+          });
+          enemy.cooldown = type === 'laser' ? 2900 : 2600;
+          enemy.windup = 0;
+        }
+        continue;
+      }
+      if (enemy.cooldown) continue;
+      const target = level.players.filter(p => p.hearts > 0 &&
+          Math.abs(center(p.hero) - enemy.x) >= 55 && Math.abs(center(p.hero) - enemy.x) <= 245 &&
+          Math.abs(feet(p.hero) - level.groundY) < 120)
+        .sort((a, b) => Math.abs(center(a.hero) - enemy.x) - Math.abs(center(b.hero) - enemy.x))[0];
+      if (!target) continue;
+      enemy.direction = center(target.hero) < enemy.x ? -1 : 1;
+      enemy.windup = 320;
+    }
+
+    level.projectiles = level.projectiles.filter(shot => {
+      const oldX = shot.x;
+      shot.x += shot.direction * projectileSpeed[shot.type] * delta / 1000;
+      shot.age += delta;
+      const y = shot.type === 'ballon' ? shot.y - Math.abs(Math.sin(shot.age / 180)) * 13 : shot.y;
+      if (shot.age > 2300 || shot.x < 0 || shot.x > level.worldWidth) return false;
+      const left = Math.min(oldX, shot.x) - 10;
+      const right = Math.max(oldX, shot.x) + 10;
+      if (level.surfaces.some(s => !s.ground && !s.oneWay &&
+          left < s.right && right > s.left && y >= s.top && y <= level.groundY)) return false;
+      const target = level.players.find(p => p.hearts > 0 &&
+        left < center(p.hero) + 26 && right > center(p.hero) - 26 &&
+        y + 8 >= p.hero.y + 20 && y - 8 <= feet(p.hero) - 5);
+      if (!target) return true;
+      hurt(level, target);
+      return false;
+    });
+  }
+
+  function drawProjectiles(level) {
+    const view = level.view;
+    for (const shot of level.projectiles) {
+      const size = projectileSizes[shot.type];
+      const y = shot.type === 'ballon' ? shot.y - Math.abs(Math.sin(shot.age / 180)) * 13 : shot.y;
+      view.save();
+      view.translate(shot.x, y);
+      view.scale(shot.direction, 1);
+      if (shot.type === 'laser') {
+        view.shadowColor = '#55f5ff';
+        view.shadowBlur = 10;
+        view.fillStyle = '#1ccdf4';
+        view.fillRect(-size / 2, -4, size, 8);
+        view.shadowBlur = 0;
+        view.fillStyle = '#fffaff';
+        view.fillRect(-size / 2 + 2, -1, size - 4, 2);
+      } else {
+        const art = projectileArt[shot.type];
+        if (art.complete && art.naturalWidth) {
+          const height = size * art.naturalHeight / art.naturalWidth;
+          view.drawImage(art, -size / 2, -height / 2, size, height);
+        }
+      }
+      view.restore();
+    }
+  }
+
   function draw(level, delta) {
     const { stage, view, backdrop } = level;
     if (!backdrop.complete || !backdrop.naturalWidth) {
@@ -178,22 +303,45 @@
       if (window.talScreen !== screen) return;
     }
     patrol(level, previous, delta);
+    if (level.math) updateProjectiles(level, delta);
     const camera = Math.max(0, Math.min(level.worldWidth - stage.width, center(level.leader) - stage.width * .42));
+    if (level.math) {
+      for (const p of level.players) {
+        if (!p.hearts || p.hero === level.leader || center(p.hero) >= camera - 45) continue;
+        const safe = level.surfaces.find(s => s.ground && s.right > camera + 45 && s.left < camera + 150);
+        if (safe) {
+          const x = Math.min(safe.right - 25, Math.max(safe.left + 30, camera + 45));
+          position(p.hero, x, level.groundY);
+          p.checkpoint = x;
+          p.checkpointY = level.groundY;
+          p.shield = 750;
+        }
+      }
+    }
     view.clearRect(0, 0, stage.width, stage.height);
     view.save();
     view.translate(-camera, 0);
     view.drawImage(backdrop, 0, 0, level.worldWidth, stage.height);
-    if (flag.complete && flag.naturalWidth) view.drawImage(flag, level.finishX - 6, level.groundY - 126, 52, 126);
+    const finishFlag = level.math ? mathFlag : flag;
+    if (finishFlag.complete && finishFlag.naturalWidth) {
+      const width = level.math ? 126 * finishFlag.naturalWidth / finishFlag.naturalHeight : 52;
+      view.drawImage(finishFlag, level.finishX - 6, level.groundY - 126, width, 126);
+    }
+    if (star.complete && star.naturalWidth) {
+      for (const marker of level.stars) if (!marker.collected) view.drawImage(star, marker.x - 15, marker.y - 15, 30, 30);
+    }
     for (const enemy of level.enemies) {
       if (enemy.defeated || !enemy.art.complete || !enemy.art.naturalWidth ||
           enemy.x < camera - 80 || enemy.x > camera + stage.width + 80) continue;
       const w = enemy.height * enemy.art.naturalWidth / enemy.art.naturalHeight;
       view.save();
       view.translate(enemy.x, level.groundY - Math.abs(Math.sin(enemy.step / 125)) * 3);
+      if (enemy.windup) { view.shadowColor = '#fff3a1'; view.shadowBlur = 13; }
       view.scale(enemy.direction, 1);
       view.drawImage(enemy.art, -w / 2, -enemy.height, w, enemy.height);
       view.restore();
     }
+    if (level.math) drawProjectiles(level);
     ctx = view;
     for (const p of level.players) {
       if (p.hearts && Math.floor(p.shield / 95) % 2 === 0) dessinerPersonnage(p.hero);
@@ -237,14 +385,22 @@
     city.secretSeen = true;
     for (const [i, p] of city.players.entries()) {
       p.checkpoint = city.secret[1] + 29 + i * 37;
+      p.checkpointY = city.groundY;
       p.shield = 700;
       position(p.hero, p.checkpoint, city.groundY);
     }
   };
   window.talDrawJerusalem = delta => {
     if (window.talScreen === 'sous-sols') drawCave(delta);
+    else if (window.talScreen === 'maths-aventure') draw(mathRoutes[activeMath], delta);
     else draw(window.talScreen === 'sinai' ? mountain : city, delta);
   };
+  window.talStartMath = level => {
+    activeMath = level - 1;
+    get('maths-aventure-title').textContent = `Mathématiques ${level} · ${mathLevels[activeMath].title}`;
+    start(mathRoutes[activeMath]);
+  };
+  get('maths-aventure-retry').addEventListener('click', () => window.talStartMath(activeMath + 1));
   city.retry.addEventListener('click', window.talStartJerusalem);
   mountain.retry.addEventListener('click', window.talStartSinai);
 })();

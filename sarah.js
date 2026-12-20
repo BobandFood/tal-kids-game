@@ -26,7 +26,18 @@
       sceneAlt: 'Moché accueille les enfants sur le mont Sinaï.',
       handover: 'moche-remet-la-carte.webp' }
   };
+  for (const [index, level] of mathLevels.entries()) {
+    encounters[index + 4] = {
+      name: level.hero, floor: level.encounterFloor ?? 380,
+      scene: `maths-${level.id}-rencontre.webp`,
+      sceneAlt: `${level.hero} accueille les enfants dans ${level.title.toLowerCase()}.`,
+      handover: `maths-${level.id}-remise.webp`
+    };
+  }
   let encounter = 1;
+  const inMath = () => encounter > 3;
+  const fragmentsForEncounter = () => inMath()
+    ? window.talProgress.getMathFragments() : window.talProgress.getTreasureFragments();
   const people = [
     [fille, 'KeyA', 'KeyD', 'KeyW', 87],
     [garcon, 'ArrowLeft', 'ArrowRight', 'ArrowUp', 160]
@@ -68,6 +79,7 @@
       choices: ['En bois', 'En pierre', 'En or'], correct: 1, hint: 'On trouve cette matière en montagne.' }
   ];
   const questionSets = { 1: sarahQuestions, 2: yaacovQuestions, 3: moiseQuestions };
+  mathLevels.forEach((level, index) => { questionSets[index + 4] = level.questions; });
   let phase;
   let questionIndex;
   let revealTimer;
@@ -95,13 +107,18 @@
   }
 
   function showFragment(animate = false) {
-    const fragments = window.talProgress.getTreasureFragments();
+    const fragments = fragmentsForEncounter();
     if (!fragments.includes(1)) return;
     const joined = fragments.includes(2);
     const complete = fragments.includes(3);
     window.talLeaveSarah();
     showPhase('reward');
     title.textContent = 'Carte au trésor';
+    const math = inMath();
+    const prefix = math ? 'maths-carte-piece-' : 'carte-assemblee-piece-';
+    for (let id = 1; id <= 3; id++) get('puzzle-piece-' + id).src = 'assets/' + prefix + id + '.webp';
+    get('puzzle-missing-2').textContent = math ? 'Le stade' : 'Jérusalem';
+    get('puzzle-missing-3').textContent = math ? 'Pièce manquante · Espace' : 'Pièce manquante · Mont Sinaï';
     const rewardTitle = get('sarah-reward-title');
     rewardTitle.textContent = complete ? 'La carte est complète'
       : joined ? 'Les deux fragments assemblés' : 'Premier fragment de la carte';
@@ -111,22 +128,30 @@
     get('puzzle-missing-3').hidden = complete;
     map.classList.toggle('puzzle-assembler', joined && !complete && animate);
     map.classList.toggle('puzzle-terminer', complete && animate);
-    map.setAttribute('aria-label', complete
+    map.setAttribute('aria-label', math
+      ? `Carte de Mathématiques : ${fragments.length} pièce(s) sur 3. Le chemin relie le jardin, le stade et la station spatiale.`
+      : complete
       ? 'Le chemin complet relie le désert, Jérusalem et les Tables de la Loi au mont Sinaï.'
       : joined ? 'Le désert et Jérusalem forment une seule carte. La dernière pièce, à droite, manque encore.'
       : 'Le fragment du désert est en place. Les pièces de Jérusalem et du mont Sinaï manquent.');
     const count = fragments.length;
     get('sarah-fragment-count').textContent = `${count} pièce${count > 1 ? 's' : ''} sur 3`;
-    get('sarah-jerusalem').hidden = joined;
-    get('suite-sinai').hidden = !joined || complete;
-    get('suivre-carte').hidden = !complete;
-    get('carte-indication').textContent = complete ? 'Le tracé te montre où trouver les Tables de la Loi.'
-      : 'Réunis les trois fragments pour trouver les Tables de la Loi.';
+    get('sarah-jerusalem').hidden = math || joined;
+    get('suite-sinai').hidden = math || !joined || complete;
+    get('suivre-carte').hidden = math || !complete;
+    get('ouvrir-tresor-maths').hidden = !math || !complete;
+    const next = get('suite-maths');
+    next.hidden = !math || complete;
+    if (math && !complete) next.textContent = `Continuer vers ${mathLevels[fragments.length].title} →`;
+    get('carte-indication').textContent = math
+      ? complete ? 'Bravo ! La carte révèle les outils permettant de graver les Tables de la Loi.' : 'Réunis les trois fragments pour découvrir le trésor.'
+      : complete ? 'Le tracé te montre où trouver les Tables de la Loi.' : 'Réunis les trois fragments pour trouver les Tables de la Loi.';
     rewardTitle.focus();
   }
 
   function awardFragment() {
-    window.talProgress.awardTorahFragment(encounter);
+    if (inMath()) window.talProgress.awardMathFragment(encounter - 3);
+    else window.talProgress.awardTorahFragment(encounter);
     const data = encounters[encounter];
     cinematic.classList.toggle('format-moche', encounter === 3);
     handover.src = 'assets/' + data.handover;
@@ -178,7 +203,8 @@
     showPhase('walk');
     title.focus();
   };
-  window.talShowTorahFragment = () => showFragment();
+  window.talShowTorahFragment = () => { encounter = 1; showFragment(); };
+  window.talShowMathFragment = () => { encounter = 4; showFragment(); };
 
   window.talDrawSarah = delta => {
     if (phase !== 'walk') return;
@@ -191,7 +217,7 @@
     }
     ctx = accueilCtx;
     if (people.some(([person]) => person.x + person.largeur / 2 >= 610)) {
-      if (window.talProgress.getTreasureFragments().includes(encounter)) {
+      if (fragmentsForEncounter().includes(inMath() ? encounter - 3 : encounter)) {
         showFragment();
       } else {
         showPhase('quiz');

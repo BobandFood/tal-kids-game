@@ -2,10 +2,12 @@
 (() => {
   const screens = { accueil: document.getElementById('accueil'), carte: document.getElementById('carte'), niveau: document.getElementById('niveau'), sarah: document.getElementById('sarah'),
     'torah-levels': document.getElementById('torah-levels'), jerusalem: document.getElementById('jerusalem'), sinai: document.getElementById('sinai'),
-    'sous-sols': document.getElementById('sous-sols'), tables: document.getElementById('tables') };
+    'sous-sols': document.getElementById('sous-sols'), tables: document.getElementById('tables'),
+    'maths-levels': document.getElementById('maths-levels'), 'maths-aventure': document.getElementById('maths-aventure'), 'maths-tresor': document.getElementById('maths-tresor') };
   const controls = document.querySelector('.touch-controls');
   const status = document.getElementById('map-status');
   const treasureButton = document.getElementById('voir-carte-tresor');
+  const mathTreasureButton = document.getElementById('voir-carte-maths');
   const resetOptions = document.getElementById('options-jeu');
   const resetButton = document.getElementById('recommencer');
   const resetConfirmation = document.getElementById('confirmer-recommencer');
@@ -20,22 +22,38 @@
     ? saved.torahTokens.filter(id => Number.isInteger(id) && id >= 0 && id < 50) : []);
   const treasureFragments = new Set(Array.isArray(saved.treasureFragments)
     ? saved.treasureFragments.filter(id => Number.isInteger(id) && id >= 1 && id <= 3) : []);
+  const mathFragments = new Set();
+  if (Array.isArray(saved.mathFragments)) {
+    for (let id = 1; id <= 3 && saved.mathFragments.includes(id); id++) mathFragments.add(id);
+  }
+  const hasMathMap = () => mathFragments.size === 3;
   const completed = [];
   // Une ancienne version validait Torah dès le premier fragment de Sarah.
   // On garde les fragments et les étoiles des anciennes parties.
   const hasFullMap = () => [1, 2, 3].every(id => treasureFragments.has(id));
   if (hasFullMap() && Array.isArray(saved.completed)) {
-    for (let id = 1; id <= 5 && saved.completed.includes(id); id++) completed.push(id);
+    for (let id = 1; id <= 5 && saved.completed.includes(id); id++) {
+      if (id === 2 && !hasMathMap()) break;
+      completed.push(id);
+    }
   }
   const startingLives = 3;
   const state = { lives: bounded(saved.lives ?? startingLives, startingLives, startingLives), stars: bounded(saved.stars ?? 0, 0, 50), completed };
-  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, torahTokens: [...torahTokens], treasureFragments: [...treasureFragments] })); } catch (_) {} }
+  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, torahTokens: [...torahTokens], treasureFragments: [...treasureFragments], mathFragments: [...mathFragments] })); } catch (_) {} }
   function renderHud() {
     document.getElementById('tal-hearts').textContent = Array.from({length:3}, (_,i)=>i<state.lives?'❤️':'🩶').join(' ');
     document.getElementById('tal-stars').textContent = `${state.stars} / 50`;
   }
   window.talProgress = {
     getTreasureFragments: () => [...treasureFragments],
+    getMathFragments: () => [...mathFragments],
+    awardMathFragment: id => {
+      if (!state.completed.includes(1) || !Number.isInteger(id) || id < 1 || id > 3 ||
+          (id > 1 && !mathFragments.has(id - 1))) return;
+      mathFragments.add(id);
+      if (hasMathMap()) window.talProgress.completeWorld(2);
+      else persist();
+    },
     awardTorahFragment: (id = 1) => {
       if (!Number.isInteger(id) || id < 1 || id > 3 || (id > 1 && !treasureFragments.has(id - 1))) return;
       treasureFragments.add(id);
@@ -55,7 +73,7 @@
     addStars: n => { if (!Number.isFinite(n) || n<=0) return; state.stars=Math.min(50,state.stars+Math.floor(n)); persist();renderHud(); },
     loseLife: () => { state.lives=Math.max(0,state.lives-1);persist();renderHud(); },
     restoreLife: () => { state.lives=Math.min(3,state.lives+1);persist();renderHud(); },
-    completeWorld: id => { if (!Number.isInteger(id)||id<1||id>5 || (id===1&&!hasFullMap()) || (id>1&&!state.completed.includes(id-1))) return false; if(!state.completed.includes(id))state.completed.push(id);persist();window.talUpdatePortalLights?.();return true; },
+    completeWorld: id => { if (!Number.isInteger(id)||id<1||id>5 || (id===1&&!hasFullMap()) || (id===2&&!hasMathMap()) || (id>1&&!state.completed.includes(id-1))) return false; if(!state.completed.includes(id))state.completed.push(id);persist();window.talUpdatePortalLights?.();return true; },
     isUnlocked: id => Number.isInteger(id) && id >= 1 && id <= 5 && (id === 1 || state.completed.includes(id-1)),
     isCompleted: id => state.completed.includes(id)
   };
@@ -73,11 +91,14 @@
   function show(name) {
     Object.entries(screens).forEach(([id, element]) => element.hidden = id !== name);
     window.talScreen = name;
-    controls.hidden = name === 'torah-levels' || name === 'tables' ||
+    controls.hidden = name === 'torah-levels' || name === 'maths-levels' || name === 'maths-tresor' || name === 'tables' ||
       (name === 'niveau' && document.getElementById('desert-stage').hidden);
     resetOptions.hidden = name !== 'accueil' && name !== 'carte';
     setResetConfirmation(false);
-    if (name === 'carte') treasureButton.hidden = !treasureFragments.has(1);
+    if (name === 'carte') {
+      treasureButton.hidden = !treasureFragments.has(1);
+      mathTreasureButton.hidden = !mathFragments.has(1);
+    }
     resetInputs();
   }
   window.talOpenMap = () => {
@@ -112,6 +133,25 @@
     window.talStartSinai();
     document.getElementById('sinai-title').focus();
   }
+  function showMathLevels() {
+    document.getElementById('maths-levels-progress').textContent =  `${mathFragments.size} fragment${mathFragments.size === 1 ? '' : 's'} sur 3`;
+    for (const [i, level] of mathLevels.entries()) {
+      const button = document.getElementById('maths-level-' + (i + 1));
+      button.disabled = i > 0 && !mathFragments.has(i);
+      button.textContent = `${i + 1}. ${level.title}${button.disabled ? ' · Verrouillé' : mathFragments.has(i + 1) ? ' · Terminé' : ''}`;
+    }
+    window.talLeaveSarah();
+    show('maths-levels');
+    document.getElementById('maths-levels-title').focus();
+  }
+  function openMath(level) {
+    if (!window.talProgress.isUnlocked(2) || !mathLevels[level - 1] ||
+        (level > 1 && !mathFragments.has(level - 1))) return;
+    window.talLeaveSarah();
+    show('maths-aventure');
+    window.talStartMath(level);
+    document.getElementById('maths-aventure-title').focus();
+  }
   function startWorld(world) {
     document.getElementById('world-title').textContent = `Monde ${world} — ${portalNames[world-1]}`;
     document.getElementById('desert-stage').hidden = world !== 1;
@@ -126,6 +166,7 @@
       return;
     }
     if (world === 1 && treasureFragments.has(1)) showTorahLevels();
+    else if (world === 2) showMathLevels();
     else startWorld(world);
   };
   function returnToHome() {
@@ -152,7 +193,9 @@
     completed.length = 0;
     torahTokens.clear();
     treasureFragments.clear();
+    mathFragments.clear();
     treasureButton.hidden = true;
+    mathTreasureButton.hidden = true;
     status.textContent = defaultMapMessage;
     persist();
     renderHud();
@@ -186,6 +229,11 @@
     show('sarah');
     window.talStartSarah(3);
   };
+  window.talMeetMathHero = level => {
+    if (window.talScreen !== 'maths-aventure') return;
+    show('sarah');
+    window.talStartSarah(level + 3);
+  };
   window.talEnterJerusalemCave = () => {
     if (window.talScreen !== 'jerusalem') return;
     show('sous-sols');
@@ -208,6 +256,26 @@
     show('sarah');
     window.talShowTorahFragment();
   });
+  mathTreasureButton.addEventListener('click', () => {
+    if (window.talScreen !== 'carte' || !mathFragments.has(1)) return;
+    show('sarah');
+    window.talShowMathFragment();
+  });
+  for (let level = 1; level <= 3; level++) {
+    document.getElementById('maths-level-' + level).addEventListener('click', () => openMath(level));
+  }
+  document.getElementById('suite-maths').addEventListener('click', () => {
+    if (mathFragments.size < 3) openMath(mathFragments.size + 1);
+  });
+  document.getElementById('ouvrir-tresor-maths').addEventListener('click', () => {
+    if (window.talScreen !== 'sarah' || !hasMathMap()) return;
+    window.talLeaveSarah();
+    show('maths-tresor');
+    document.getElementById('maths-tresor-title').focus();
+  });
+  document.getElementById('maths-tresor-back').addEventListener('click', returnToMap);
+  document.getElementById('maths-levels-back').addEventListener('click', returnToMap);
+  document.getElementById('maths-aventure-back').addEventListener('click', showMathLevels);
   document.getElementById('torah-rejouer').addEventListener('click', () => startWorld(1));
   document.getElementById('torah-ouvrir-jerusalem').addEventListener('click', openJerusalem);
   document.getElementById('sarah-jerusalem').addEventListener('click', openJerusalem);

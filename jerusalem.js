@@ -14,6 +14,8 @@
   };
   const projectileSpeed = { rose: 155, tulipe: 155, ballon: 175, poussiere: 145, laser: 220 };
   const projectileSizes = { rose: 34, tulipe: 34, ballon: 26, poussiere: 36, laser: 31 };
+  Object.assign(projectileSpeed, {rouge:205, bleu:205, bille:168, coeur:150, vert:162});
+  const colors = {rouge:'#ff163c', bleu:'#00aaff', bille:'#ff27ae', coeur:'#ee0637', vert:'#6cd900'};
   const star = image('maguen-david-plein.png');
   const mathFlag = image('maths-drapeau.webp');
   const caveArt = image('jerusalem-sous-sols.webp');
@@ -80,6 +82,18 @@
         [monsters[kind], from, to, kind === 0 ? 55 : 64, kind === 0 ? .85 : .69, level.attacks[kind]])
     }, () => window.talMeetMathHero(index + 1));
   });
+  const englishRoutes = englishLevels.map((level, index) => {
+    const prefix = 'anglais-' + level.id;
+    const enemies = [1,2].map(n => image(prefix + '-ennemi-' + n + '.webp'));
+    const course = route('maths-aventure', prefix + '-route.webp', {
+      ...level.drawing, math: true,
+      enemies: level.drawing.patrols.map(([kind,from,to]) =>
+        [enemies[kind],from,to,66,.74,level.attacks[kind]])
+    }, () => window.talMeetMathHero(index + 1));
+    course.tiles = [image(prefix + '-sol.webp'), image(prefix + '-plateforme.webp')];
+    return course;
+  });
+  let activeRoutes = mathRoutes;
   let activeMath = 0;
   function renderStars(level) {
     if (level.math) get('maths-aventure-score').textContent = `✡ ${level.stars.filter(star => star.collected).length} / ${level.stars.length}`;
@@ -113,6 +127,7 @@
       enemy.direction = -1;
       enemy.step = 0;
       enemy.defeated = false;
+      enemy.slash = 0;
       enemy.cooldown = 1600 + index * 130;
       enemy.windup = 0;
     }
@@ -217,12 +232,19 @@
   function updateProjectiles(level, delta) {
     for (const enemy of level.enemies) {
       if (enemy.defeated || !enemy.attack) continue;
+      enemy.slash = Math.max(0,enemy.slash - delta);
       enemy.cooldown = Math.max(0, enemy.cooldown - delta);
       if (enemy.windup > 0) {
         enemy.windup -= delta;
         if (enemy.windup <= 0) {
           const type = enemy.attack;
-          level.projectiles.push({
+          if (type === 'sabre') {
+            enemy.slash = 210;
+            for (const p of level.players) {
+              const distance = (center(p.hero) - enemy.x) * enemy.direction;
+              if (distance >= 0 && distance <= 95 && feet(p.hero) > level.groundY - 55) hurt(level, p);
+            }
+          } else level.projectiles.push({
             type, x: enemy.x + enemy.direction * 20,
             y: level.groundY - (type === 'ballon' ? 19 : 39),
             direction: enemy.direction, age: 0
@@ -234,12 +256,12 @@
       }
       if (enemy.cooldown) continue;
       const target = level.players.filter(p => p.hearts > 0 &&
-          Math.abs(center(p.hero) - enemy.x) >= 55 && Math.abs(center(p.hero) - enemy.x) <= 245 &&
+          Math.abs(center(p.hero) - enemy.x) >= 55 && Math.abs(center(p.hero) - enemy.x) <= (enemy.attack === 'sabre' ? 107 : 245) &&
           Math.abs(feet(p.hero) - level.groundY) < 120)
         .sort((a, b) => Math.abs(center(a.hero) - enemy.x) - Math.abs(center(b.hero) - enemy.x))[0];
       if (!target) continue;
       enemy.direction = center(target.hero) < enemy.x ? -1 : 1;
-      enemy.windup = 320;
+      enemy.windup = enemy.attack === 'sabre' ? 420 : 320;
     }
 
     level.projectiles = level.projectiles.filter(shot => {
@@ -269,7 +291,28 @@
       view.save();
       view.translate(shot.x, y);
       view.scale(shot.direction, 1);
-      if (shot.type === 'laser') {
+      if (colors[shot.type]) {
+        view.shadowBlur = 12;
+        view.shadowColor = colors[shot.type];
+        view.fillStyle = colors[shot.type];
+        if (shot.type === 'rouge' || shot.type === 'bleu') {
+          view.fillRect(-16,-4,32,8);
+          view.fillStyle = 'white';
+          view.fillRect(-14,-1,28,2);
+        } else if (shot.type === 'coeur') {
+          view.font = 'bold 28px sans-serif';
+          view.textAlign = 'center';
+          view.fillText('♥',0,9);
+        } else {
+          view.beginPath();
+          view.arc(0,0,10,0,Math.PI*2);
+          view.fill();
+          view.fillStyle = '#fff';
+          view.beginPath();
+          view.arc(3,-3,4,0,Math.PI*2);
+          view.fill();
+        }
+      } else if (shot.type === 'laser') {
         view.shadowColor = '#55f5ff';
         view.shadowBlur = 10;
         view.fillStyle = '#1ccdf4';
@@ -321,7 +364,24 @@
     view.clearRect(0, 0, stage.width, stage.height);
     view.save();
     view.translate(-camera, 0);
-    view.drawImage(backdrop, 0, 0, level.worldWidth, stage.height);
+    if (level.tiles) {
+      // The context already follows the hero. Keep the panorama inside the viewport.
+      const width = Math.max(stage.width, stage.height * backdrop.naturalWidth / backdrop.naturalHeight);
+      const travel = Math.max(1, level.worldWidth - stage.width);
+      const offset = Math.min(width - stage.width, (width - stage.width) * camera / travel);
+      view.drawImage(backdrop, camera - offset, 0, width, stage.height);
+      for (const s of level.surfaces) {
+        const tile = level.tiles[s.ground ? 0 : 1];
+        if (s.right < camera || s.left > camera + stage.width) continue;
+        const height = s.ground ? stage.height - s.top + 14 : 42;
+        if (tile.complete && tile.naturalWidth) {
+          view.drawImage(tile, s.left, s.top - 4, s.right - s.left, height);
+        } else {
+          view.fillStyle = '#704730';
+          view.fillRect(s.left,s.top,s.right-s.left,height);
+        }
+      }
+    } else view.drawImage(backdrop, 0, 0, level.worldWidth, stage.height);
     const finishFlag = level.math ? mathFlag : flag;
     if (finishFlag.complete && finishFlag.naturalWidth) {
       const width = level.math ? 126 * finishFlag.naturalWidth / finishFlag.naturalHeight : 52;
@@ -337,7 +397,16 @@
       view.save();
       view.translate(enemy.x, level.groundY - Math.abs(Math.sin(enemy.step / 125)) * 3);
       if (enemy.windup) { view.shadowColor = '#fff3a1'; view.shadowBlur = 13; }
-      view.scale(enemy.direction, 1);
+      view.scale(level.tiles ? -enemy.direction : enemy.direction, 1);
+      if (enemy.slash) {
+        view.strokeStyle = '#e7ffff';
+        view.shadowColor = '#68dfff';
+        view.shadowBlur = 10;
+        view.lineWidth = 6;
+        view.beginPath();
+        view.arc(-22,-35,52,Math.PI*.8,Math.PI*1.27);
+        view.stroke();
+      }
       view.drawImage(enemy.art, -w / 2, -enemy.height, w, enemy.height);
       view.restore();
     }
@@ -392,15 +461,17 @@
   };
   window.talDrawJerusalem = delta => {
     if (window.talScreen === 'sous-sols') drawCave(delta);
-    else if (window.talScreen === 'maths-aventure') draw(mathRoutes[activeMath], delta);
+    else if (window.talScreen === 'maths-aventure') draw(activeRoutes[activeMath], delta);
     else draw(window.talScreen === 'sinai' ? mountain : city, delta);
   };
-  window.talStartMath = level => {
+  window.talStartMath = (level, english = false) => {
+    activeRoutes = english ? englishRoutes : mathRoutes;
+    const levels = english ? englishLevels : mathLevels;
     activeMath = level - 1;
-    get('maths-aventure-title').textContent = `Mathématiques ${level} · ${mathLevels[activeMath].title}`;
-    start(mathRoutes[activeMath]);
+    get('maths-aventure-title').textContent = `${english ? 'Anglais' : 'Mathématiques'} ${level} · ${levels[activeMath].title}`;
+    start(activeRoutes[activeMath]);
   };
-  get('maths-aventure-retry').addEventListener('click', () => window.talStartMath(activeMath + 1));
+  get('maths-aventure-retry').addEventListener('click', () => window.talStartMath(activeMath + 1, activeRoutes === englishRoutes));
   city.retry.addEventListener('click', window.talStartJerusalem);
   mountain.retry.addEventListener('click', window.talStartSinai);
 })();

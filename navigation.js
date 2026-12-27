@@ -1,6 +1,6 @@
 // Shared movement across the welcome screen and the playable world-map stage.
 (() => {
-  const screens = { accueil: document.getElementById('accueil'), carte: document.getElementById('carte'), niveau: document.getElementById('niveau'), sarah: document.getElementById('sarah'),
+  const screens = { 'anglais-tresor': document.getElementById('anglais-tresor'), accueil: document.getElementById('accueil'), carte: document.getElementById('carte'), niveau: document.getElementById('niveau'), sarah: document.getElementById('sarah'),
     'torah-levels': document.getElementById('torah-levels'), jerusalem: document.getElementById('jerusalem'), sinai: document.getElementById('sinai'),
     'sous-sols': document.getElementById('sous-sols'), tables: document.getElementById('tables'),
     'maths-levels': document.getElementById('maths-levels'), 'maths-aventure': document.getElementById('maths-aventure'), 'maths-tresor': document.getElementById('maths-tresor') };
@@ -27,6 +27,11 @@
     for (let id = 1; id <= 3 && saved.mathFragments.includes(id); id++) mathFragments.add(id);
   }
   const hasMathMap = () => mathFragments.size === 3;
+  const englishFragments = new Set();
+  if (hasMathMap() && Array.isArray(saved.completed) && saved.completed.includes(2) && Array.isArray(saved.englishFragments)) {
+    for (let i = 1; i <= 3 && saved.englishFragments.includes(i); i++) englishFragments.add(i);
+  }
+  const englishMapButton = document.getElementById('voir-carte-anglais');
   const completed = [];
   // Une ancienne version validait Torah dès le premier fragment de Sarah.
   // On garde les fragments et les étoiles des anciennes parties.
@@ -34,18 +39,26 @@
   if (hasFullMap() && Array.isArray(saved.completed)) {
     for (let id = 1; id <= 5 && saved.completed.includes(id); id++) {
       if (id === 2 && !hasMathMap()) break;
+      if (id === 3 && englishFragments.size !== 3) break;
       completed.push(id);
     }
   }
   const startingLives = 3;
   const state = { lives: bounded(saved.lives ?? startingLives, startingLives, startingLives), stars: bounded(saved.stars ?? 0, 0, 50), completed };
-  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, torahTokens: [...torahTokens], treasureFragments: [...treasureFragments], mathFragments: [...mathFragments] })); } catch (_) {} }
+  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, torahTokens: [...torahTokens], treasureFragments: [...treasureFragments], mathFragments: [...mathFragments], englishFragments: [...englishFragments] })); } catch (_) {} }
   function renderHud() {
     document.getElementById('tal-hearts').textContent = Array.from({length:3}, (_,i)=>i<state.lives?'❤️':'🩶').join(' ');
     document.getElementById('tal-stars').textContent = `${state.stars} / 50`;
   }
   window.talProgress = {
     getTreasureFragments: () => [...treasureFragments],
+    getEnglishFragments: () => [...englishFragments],
+    awardEnglishFragment: id => {
+      if (!state.completed.includes(2) || ![1,2,3].includes(id) || id > englishFragments.size + 1) return;
+      englishFragments.add(id);
+      if (englishFragments.size === 3) window.talProgress.completeWorld(3);
+      else persist();
+    },
     getMathFragments: () => [...mathFragments],
     awardMathFragment: id => {
       if (!state.completed.includes(1) || !Number.isInteger(id) || id < 1 || id > 3 ||
@@ -73,7 +86,7 @@
     addStars: n => { if (!Number.isFinite(n) || n<=0) return; state.stars=Math.min(50,state.stars+Math.floor(n)); persist();renderHud(); },
     loseLife: () => { state.lives=Math.max(0,state.lives-1);persist();renderHud(); },
     restoreLife: () => { state.lives=Math.min(3,state.lives+1);persist();renderHud(); },
-    completeWorld: id => { if (!Number.isInteger(id)||id<1||id>5 || (id===1&&!hasFullMap()) || (id===2&&!hasMathMap()) || (id>1&&!state.completed.includes(id-1))) return false; if(!state.completed.includes(id))state.completed.push(id);persist();window.talUpdatePortalLights?.();return true; },
+    completeWorld: id => { if (!Number.isInteger(id)||id<1||id>5 || (id===1&&!hasFullMap()) || (id===2&&!hasMathMap()) || (id===3 && englishFragments.size !== 3) || (id>1&&!state.completed.includes(id-1))) return false; if(!state.completed.includes(id))state.completed.push(id);persist();window.talUpdatePortalLights?.();return true; },
     isUnlocked: id => Number.isInteger(id) && id >= 1 && id <= 5 && (id === 1 || state.completed.includes(id-1)),
     isCompleted: id => state.completed.includes(id)
   };
@@ -91,13 +104,14 @@
   function show(name) {
     Object.entries(screens).forEach(([id, element]) => element.hidden = id !== name);
     window.talScreen = name;
-    controls.hidden = name === 'torah-levels' || name === 'maths-levels' || name === 'maths-tresor' || name === 'tables' ||
+    controls.hidden = name === 'anglais-tresor' || name === 'torah-levels' || name === 'maths-levels' || name === 'maths-tresor' || name === 'tables' ||
       (name === 'niveau' && document.getElementById('desert-stage').hidden);
     resetOptions.hidden = name !== 'accueil' && name !== 'carte';
     setResetConfirmation(false);
     if (name === 'carte') {
       treasureButton.hidden = !treasureFragments.has(1);
       mathTreasureButton.hidden = !mathFragments.has(1);
+      englishMapButton.hidden = !englishFragments.size;
     }
     resetInputs();
   }
@@ -133,23 +147,33 @@
     window.talStartSinai();
     document.getElementById('sinai-title').focus();
   }
-  function showMathLevels() {
-    document.getElementById('maths-levels-progress').textContent =  `${mathFragments.size} fragment${mathFragments.size === 1 ? '' : 's'} sur 3`;
-    for (const [i, level] of mathLevels.entries()) {
+  let adventureWorld = 2;
+  function showMathLevels(world = adventureWorld) {
+    adventureWorld = world;
+    const english = world === 3;
+    const fragments = english ? englishFragments : mathFragments;
+    document.getElementById('maths-levels-title').textContent = english ? 'Les trois niveaux d’anglais' : 'Les trois niveaux de Mathématiques';
+    document.getElementById('maths-aventure-back').textContent = english ? '← Retour aux niveaux d’anglais' : '← Retour aux niveaux de Mathématiques';
+    document.getElementById('maths-aventure-game').setAttribute('aria-label', english ? 'Parcours d’anglais' : 'Parcours de Mathématiques');
+    document.getElementById('maths-levels-progress').textContent =  `${fragments.size} fragment${fragments.size === 1 ? '' : 's'} sur 3`;
+    for (const [i, level] of (english ? englishLevels : mathLevels).entries()) {
       const button = document.getElementById('maths-level-' + (i + 1));
-      button.disabled = i > 0 && !mathFragments.has(i);
-      button.textContent = `${i + 1}. ${level.title}${button.disabled ? ' · Verrouillé' : mathFragments.has(i + 1) ? ' · Terminé' : ''}`;
+      button.disabled = i > 0 && !fragments.has(i);
+      button.textContent = `${i + 1}. ${level.title}${button.disabled ? ' · Verrouillé' : fragments.has(i + 1) ? ' · Terminé' : ''}`;
     }
     window.talLeaveSarah();
     show('maths-levels');
     document.getElementById('maths-levels-title').focus();
   }
-  function openMath(level) {
-    if (!window.talProgress.isUnlocked(2) || !mathLevels[level - 1] ||
-        (level > 1 && !mathFragments.has(level - 1))) return;
+  function openMath(level, world = adventureWorld) {
+    const english = world === 3;
+    const fragments = english ? englishFragments : mathFragments;
+    if (!window.talProgress.isUnlocked(world) || !(english ? englishLevels : mathLevels)[level - 1] ||
+        (level > 1 && !fragments.has(level - 1))) return;
     window.talLeaveSarah();
     show('maths-aventure');
-    window.talStartMath(level);
+    adventureWorld = world;
+    window.talStartMath(level, english);
     document.getElementById('maths-aventure-title').focus();
   }
   function startWorld(world) {
@@ -166,7 +190,7 @@
       return;
     }
     if (world === 1 && treasureFragments.has(1)) showTorahLevels();
-    else if (world === 2) showMathLevels();
+    else if (world === 2 || world === 3) showMathLevels(world);
     else startWorld(world);
   };
   function returnToHome() {
@@ -194,6 +218,7 @@
     torahTokens.clear();
     treasureFragments.clear();
     mathFragments.clear();
+    englishFragments.clear();
     treasureButton.hidden = true;
     mathTreasureButton.hidden = true;
     status.textContent = defaultMapMessage;
@@ -232,7 +257,7 @@
   window.talMeetMathHero = level => {
     if (window.talScreen !== 'maths-aventure') return;
     show('sarah');
-    window.talStartSarah(level + 3);
+    window.talStartSarah(level + (adventureWorld === 3 ? 6 : 3));
   };
   window.talEnterJerusalemCave = () => {
     if (window.talScreen !== 'jerusalem') return;
@@ -256,6 +281,18 @@
     show('sarah');
     window.talShowTorahFragment();
   });
+  englishMapButton.addEventListener('click', () => {
+    if (window.talScreen !== 'carte' || !englishFragments.size) return;
+    show('sarah');
+    window.talShowEnglishFragment();
+  });
+  document.getElementById('ouvrir-loupe').addEventListener('click', () => {
+    if (window.talScreen !== 'sarah' || englishFragments.size !== 3) return;
+    window.talLeaveSarah();
+    show('anglais-tresor');
+    document.getElementById('loupe-title').focus();
+  });
+  document.getElementById('anglais-back').addEventListener('click', returnToMap);
   mathTreasureButton.addEventListener('click', () => {
     if (window.talScreen !== 'carte' || !mathFragments.has(1)) return;
     show('sarah');
@@ -265,7 +302,8 @@
     document.getElementById('maths-level-' + level).addEventListener('click', () => openMath(level));
   }
   document.getElementById('suite-maths').addEventListener('click', () => {
-    if (mathFragments.size < 3) openMath(mathFragments.size + 1);
+    const count = adventureWorld === 3 ? englishFragments.size : mathFragments.size;
+    if (count < 3) openMath(count + 1);
   });
   document.getElementById('ouvrir-tresor-maths').addEventListener('click', () => {
     if (window.talScreen !== 'sarah' || !hasMathMap()) return;
@@ -275,7 +313,7 @@
   });
   document.getElementById('maths-tresor-back').addEventListener('click', returnToMap);
   document.getElementById('maths-levels-back').addEventListener('click', returnToMap);
-  document.getElementById('maths-aventure-back').addEventListener('click', showMathLevels);
+  document.getElementById('maths-aventure-back').addEventListener('click', () => showMathLevels());
   document.getElementById('torah-rejouer').addEventListener('click', () => startWorld(1));
   document.getElementById('torah-ouvrir-jerusalem').addEventListener('click', openJerusalem);
   document.getElementById('sarah-jerusalem').addEventListener('click', openJerusalem);

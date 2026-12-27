@@ -224,3 +224,107 @@ button:focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
 #maths-levels, #maths-aventure, #maths-tresor { max-width: 800px; padding: 12px; }
 #maths-aventure-hearts, #maths-aventure-score { display: inline-block; margin: 3px 8px; }
 #maths-aventure-score { color: #ffd68c; font-weight: bold; }
+
+#anglais-tresor { max-width: 800px; }
+#anglais-tresor img { animation: prize-in .85s ease-out both; }
+@keyframes prize-in {
+  from { opacity:0; transform:scale(.88); filter:brightness(1.8); }
+  to { opacity:1; transform:scale(1); filter:brightness(1); }
+}
+
+/* Dialogue in the sky above the four characters. */
+.anglais-progres { display:none; }
+.anglais-duo { container-type:inline-size; }
+.anglais-duo.sarah-scene-quiz {
+  display:block; min-height:0; background:#162845;
+  border-color:#efbf64; box-shadow:0 10px 32px #02091a66;
+}
+.anglais-duo.sarah-scene-quiz .sarah-backdrop,
+.anglais-duo.sarah-scene-quiz #sarah-game {
+  position:absolute; inset:0; width:100%; height:auto; aspect-ratio:16/9;
+  max-height:none; object-fit:contain;
+}
+.anglais-duo .sarah-quiz {
+  width:100%; margin:0; padding:56.25% 0 0; background:none; border:0;
+  display:grid; grid-template-columns:1fr; align-content:start;
+}
+.anglais-duo #sarah-count {
+  position:absolute; top:2cqw; left:4%; z-index:1; margin:0;
+  background:#112947; color:#ffe29e; border:1px solid #ffd482;
+  font-size:clamp(11px,2cqw,16px); padding:.33em .84em; border-radius:2em;
+}
+.anglais-duo #sarah-question {
+  position:absolute; top:4.4cqw; left:3%; width:93%; margin:0;
+  padding:3.5cqw 3cqw 2.2cqw; border-radius:2.6cqw;
+  font-size:clamp(15px,3cqw,25px); line-height:1.18; text-align:left;
+  background:#fffae7; color:#142344; border:2px solid #f7c358;
+  box-shadow:0 5px 0 #985f24,0 10px 18px #071c364d;
+}
+.anglais-duo #sarah-question:focus { outline:none; }
+.anglais-duo #sarah-question::after {
+  content:''; position:absolute; left:65%; bottom:-2cqw;
+  width:3cqw; height:3cqw; background:#fffae7;
+  transform:rotate(45deg); box-shadow:3px 3px 0 #985f24;
+}
+.anglais-duo[data-guest="1"] #sarah-question::after { left:82%; }
+.anglais-duo .anglais-progres {
+  position:absolute; display:flex; right:6%; top:2.2cqw; gap:6px;
+  border-radius:22px; padding:5px 9px; background:#112947;
+  border:1px solid #ffd482; z-index:1;
+}
+.anglais-progres i { height:clamp(9px,1.6cqw,14px); aspect-ratio:1; background:#465b75; border:1px solid #90a5be; border-radius:50%; }
+.anglais-progres i[data-state=active] { background:#ffca54; border-color:#ffffda; }
+.anglais-progres i[data-state=done] { background:#53f5bb; border-color:white; box-shadow:0 0 9px #58edc8; animation: pop-in .45s both; }
+.anglais-duo .sarah-answers {
+  grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:15px 14px 8px;
+  background:linear-gradient(#223e60,#162845); border-top:2px solid #ffc85a;
+}
+.anglais-duo .sarah-answers button {
+  background:#fff4d4; border:2px solid #ffcd69; box-shadow:0 4px 0 #af692c;
+  font-size:clamp(15px,2.4cqw,20px); line-height:1.2; min-height:52px; padding:9px;
+  border-radius:13px; font-weight:bold; color:#172746; transition:transform .15s;
+}
+.anglais-duo .sarah-answers button:hover { background:white; transform:translateY(-2px); }
+.anglais-duo .sarah-answers button:active { transform:translateY(3px); }
+.anglais-duo .sarah-answers button[data-result=correct] { background:#78f5bf; border-color:#c1ffe6; color:#044137; box-shadow:0 4px #168969; animation:pop-in .42s; }
+.anglais-duo .sarah-answers button[data-result=retry] { background:#ffccab; border-color:#ff996e; animation: try-again .32s; }
+.anglais-duo #sarah-feedback { margin:0; padding:5px 12px 10px; min-height:2.2em; font-weight:bold; text-align:center; }
+.anglais-duo [data-result=correct] #sarah-feedback { color:#79f9c6; }
+.anglais-duo [data-step="0"] #sarah-question, .anglais-duo [data-step="2"] #sarah-question {animation:speak-left .42s both; transform-origin:65% bottom;}
+.anglais-duo [data-step="1"] #sarah-question {animation:speak-right .42s both; transform-origin:82% bottom;}
+@keyframes speak-left { from {opacity:0;transform:translateY(8px) scale(.83)} to {opacity:1;transform:none} }
+@keyframes speak-right { from {opacity:0;transform:translateY(8px) scale(.83)} to {opacity:1;transform:none} }
+@keyframes pop-in { 50% {transform:scale(1.07)} }
+@keyframes try-again { 25%,75% {transform:translateX(-4px)} 50% {transform:translateX(4px)} }
+@container (max-width:520px) {
+  .anglais-duo .sarah-answers {grid-template-columns:1fr; gap:8px; padding:10px;}
+  .anglais-duo .sarah-answers button {min-height:44px; padding:6px;}
+  .anglais-duo #sarah-question {font-size:clamp(13px,3.9cqw,18px); padding:5cqw 2cqw 2cqw;}
+  .anglais-duo #sarah-count {top:1cqw; font-size:clamp(10px,2.7cqw,13px);}
+  .anglais-duo .anglais-progres {top:1cqw; gap:4px; padding:4px 6px;}
+}
+
+/* Each transparent map layer is a full-size sheet with one painted third. */
+#anglais-ecrin {
+  position:absolute; inset:0; overflow:hidden;
+  background:radial-gradient(ellipse at center,#305a79 0%,#112b48 44%,#081126 87%);
+}
+#anglais-ecrin::before {
+  content:''; position:absolute; inset:5%; border:1px solid #e7bd6a70; border-radius:12px;
+}
+#anglais-ecrin #anglais-fragment {
+  width:100%; height:100%; object-fit:contain; animation:fragment-arrive 1.4s both;
+  filter:drop-shadow(0 6px 6px #120b05) drop-shadow(0 0 12px #ffc55caa);
+}
+#anglais-ecrin[data-piece="1"] { --centre:33.333%; }
+#anglais-ecrin[data-piece="2"] { --centre:0%; }
+#anglais-ecrin[data-piece="3"] { --centre:-33.333%; }
+@keyframes fragment-arrive {
+  0% { opacity:0; transform:translateX(var(--centre)) translateY(18%) scale(.6); }
+  65% { opacity:1; transform:translateX(var(--centre)) scale(.89); }
+  100% { opacity:1; transform:translateX(var(--centre)) scale(.83); }
+}
+@media (prefers-reduced-motion:reduce) {
+  #anglais-ecrin #anglais-fragment { animation:none; transform:translateX(var(--centre)) scale(.83); }
+  .anglais-duo *, #anglais-tresor img { animation:none !important; transition:none !important; }
+}

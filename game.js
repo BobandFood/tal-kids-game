@@ -238,7 +238,7 @@ function dessiner(now) {
     requestAnimationFrame(dessiner);
     return;
   }
-  if (window.talScreen === 'torah-levels' || window.talScreen === 'maths-levels' || window.talScreen === 'maths-tresor' || window.talScreen === 'tables') {
+  if (window.talScreen === 'torah-levels' || window.talScreen === 'maths-levels' || window.talScreen === 'anglais-tresor' || window.talScreen === 'maths-tresor' || window.talScreen === 'tables') {
     requestAnimationFrame(dessiner);
     return;
   }

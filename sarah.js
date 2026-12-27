@@ -34,9 +34,19 @@
       handover: `maths-${level.id}-remise.webp`
     };
   }
+  englishLevels.forEach((level,i) => {
+    encounters[7+i] = {
+      name: level.title, guests: level.guests, floor:[355,367,365][i],
+      scene: 'anglais-' + level.id + '-rencontre.webp',
+      sceneAlt: level.guests.join(' et ') + ' attendent les enfants.',
+      handover: 'anglais-' + level.id + '-rencontre.webp'
+    };
+  });
   let encounter = 1;
-  const inMath = () => encounter > 3;
-  const fragmentsForEncounter = () => inMath()
+  const inEnglish = () => encounter >= 7;
+  const inMath = () => encounter > 3 && encounter <= 6;
+  const fragmentNumber = () => (encounter - 1) % 3 + 1;
+  const fragmentsForEncounter = () => inEnglish() ? window.talProgress.getEnglishFragments() : inMath()
     ? window.talProgress.getMathFragments() : window.talProgress.getTreasureFragments();
   const people = [
     [fille, 'KeyA', 'KeyD', 'KeyW', 87],
@@ -81,14 +91,27 @@
   const questionSets = { 1: sarahQuestions, 2: yaacovQuestions, 3: moiseQuestions };
   mathLevels.forEach((level, index) => { questionSets[index + 4] = level.questions; });
   let phase;
+  englishLevels.forEach((level,index) => { questionSets[index + 7] = level.questions; });
   let questionIndex;
   let revealTimer;
+  let answerTimer;
+  function drawChildren() {
+    const floor = encounters[encounter].floor;
+    view.clearRect(0, 0, stage.width, stage.height);
+    ctx = view;
+    for (const [hero, , , , x] of people) {
+      // Render both children at rest and looking towards the speaker.
+      dessinerPersonnage({ ...hero, x: x + 82, y: floor - hero.hauteur,
+        vx: 0, vy: 0, auSol: true, special: null, direction: 'right' });
+    }
+    ctx = accueilCtx;
+  }
 
   function showPhase(next) {
     phase = next;
     scene.hidden = next !== 'walk' && next !== 'quiz';
     scene.classList.toggle('sarah-scene-quiz', next === 'quiz');
-    stage.hidden = next !== 'walk';
+    stage.hidden = next !== 'walk' && !(inEnglish() && next === 'quiz');
     walkingHint.hidden = next !== 'walk';
     quiz.hidden = next !== 'quiz';
     cinematic.hidden = next !== 'cinematic';
@@ -99,7 +122,19 @@
   function showQuestion() {
     const questions = questionSets[encounter];
     const question = questions[questionIndex];
-    get('sarah-count').textContent = `${encounters[encounter].name} · Question ${questionIndex + 1} sur ${questions.length}`;
+    get('sarah-count').textContent = `${encounters[encounter].guests?.[questionIndex % 2] ?? encounters[encounter].name} · Question ${questionIndex + 1} sur ${questions.length}`;
+    if (inEnglish()) {
+      scene.dataset.guest = String(questionIndex % 2);
+      quiz.dataset.step = String(questionIndex);
+      quiz.dataset.level = String(fragmentNumber());
+      quiz.dataset.result = '';
+      answers.forEach((button,i) => {
+        button.dataset.result = '';
+        button.disabled = false;
+        get('pas-' + i).dataset.state = i < questionIndex ? 'done' : i === questionIndex ? 'active' : '';
+      });
+      drawChildren();
+    }
     questionTitle.textContent = question.text;
     feedback.textContent = '';
     answers.forEach((button, i) => { button.textContent = question.choices[i]; });
@@ -114,11 +149,15 @@
     window.talLeaveSarah();
     showPhase('reward');
     title.textContent = 'Carte au trésor';
+    get('anglais-ecrin').hidden = true;
+    get('anglais-fragment').hidden = true;
     const math = inMath();
-    const prefix = math ? 'maths-carte-piece-' : 'carte-assemblee-piece-';
+    const english = inEnglish();
+    const adventure = english || math;
+    const prefix = english ? 'anglais-carte-piece-' : math ? 'maths-carte-piece-' : 'carte-assemblee-piece-';
     for (let id = 1; id <= 3; id++) get('puzzle-piece-' + id).src = 'assets/' + prefix + id + '.webp';
-    get('puzzle-missing-2').textContent = math ? 'Le stade' : 'Jérusalem';
-    get('puzzle-missing-3').textContent = math ? 'Pièce manquante · Espace' : 'Pièce manquante · Mont Sinaï';
+    get('puzzle-missing-2').textContent = english ? 'Sous-marin' : math ? 'Le stade' : 'Jérusalem';
+    get('puzzle-missing-3').textContent = english ? 'Hyde Park' : math ? 'Pièce manquante · Espace' : 'Pièce manquante · Mont Sinaï';
     const rewardTitle = get('sarah-reward-title');
     rewardTitle.textContent = complete ? 'La carte est complète'
       : joined ? 'Les deux fragments assemblés' : 'Premier fragment de la carte';
@@ -128,7 +167,7 @@
     get('puzzle-missing-3').hidden = complete;
     map.classList.toggle('puzzle-assembler', joined && !complete && animate);
     map.classList.toggle('puzzle-terminer', complete && animate);
-    map.setAttribute('aria-label', math
+    map.setAttribute('aria-label', english ? 'Carte de Londres : ' + fragments.length + ' fragments sur 3.' : math
       ? `Carte de Mathématiques : ${fragments.length} pièce(s) sur 3. Le chemin relie le jardin, le stade et la station spatiale.`
       : complete
       ? 'Le chemin complet relie le désert, Jérusalem et les Tables de la Loi au mont Sinaï.'
@@ -136,26 +175,41 @@
       : 'Le fragment du désert est en place. Les pièces de Jérusalem et du mont Sinaï manquent.');
     const count = fragments.length;
     get('sarah-fragment-count').textContent = `${count} pièce${count > 1 ? 's' : ''} sur 3`;
-    get('sarah-jerusalem').hidden = math || joined;
-    get('suite-sinai').hidden = math || !joined || complete;
-    get('suivre-carte').hidden = math || !complete;
+    get('sarah-jerusalem').hidden = adventure || joined;
+    get('suite-sinai').hidden = adventure || !joined || complete;
+    get('suivre-carte').hidden = adventure || !complete;
     get('ouvrir-tresor-maths').hidden = !math || !complete;
+    get('ouvrir-loupe').hidden = !english || !complete;
     const next = get('suite-maths');
-    next.hidden = !math || complete;
-    if (math && !complete) next.textContent = `Continuer vers ${mathLevels[fragments.length].title} →`;
-    get('carte-indication').textContent = math
+    next.hidden = !adventure || complete;
+    if (adventure && !complete) next.textContent = `Continuer vers ${(english ? englishLevels : mathLevels)[fragments.length].title} →`;
+    get('carte-indication').textContent = english
+      ? complete ? 'Well done ! Suis la carte pour trouver la Loupe des langues.' : 'Réunis les trois fragments de Londres pour découvrir le trésor.'
+      : math
       ? complete ? 'Bravo ! La carte révèle les outils permettant de graver les Tables de la Loi.' : 'Réunis les trois fragments pour découvrir le trésor.'
       : complete ? 'Le tracé te montre où trouver les Tables de la Loi.' : 'Réunis les trois fragments pour trouver les Tables de la Loi.';
     rewardTitle.focus();
   }
 
   function awardFragment() {
-    if (inMath()) window.talProgress.awardMathFragment(encounter - 3);
+    if (inEnglish()) window.talProgress.awardEnglishFragment(fragmentNumber());
+    else if (inMath()) window.talProgress.awardMathFragment(encounter - 3);
     else window.talProgress.awardTorahFragment(encounter);
     const data = encounters[encounter];
     cinematic.classList.toggle('format-moche', encounter === 3);
     handover.src = 'assets/' + data.handover;
     handover.alt = data.name + ' remet un fragment de la carte aux enfants.';
+    const piece = get('anglais-fragment');
+    piece.hidden = !inEnglish();
+    get('anglais-ecrin').hidden = !inEnglish();
+    handover.hidden = inEnglish();
+    if (inEnglish()) {
+      handover.alt = data.sceneAlt;
+      get('anglais-ecrin').dataset.piece = String(fragmentNumber());
+      piece.alt = 'Fragment ' + fragmentNumber() + ' sur 3 · ' + data.name;
+      piece.src = 'assets/anglais-carte-piece-' + fragmentNumber() + '.webp';
+      title.textContent = 'Well done ! Voici ton fragment de carte.';
+    }
     showPhase('cinematic');
     reveal.focus();
     revealTimer = window.setTimeout(() => showFragment(true), 3500);
@@ -166,19 +220,39 @@
     const questions = questionSets[encounter];
     const question = questions[questionIndex];
     if (i !== question.correct) {
+      if (inEnglish()) {
+        button.dataset.result = 'retry';
+        quiz.dataset.result = 'hint';
+      }
       feedback.textContent = 'Essaie encore. ' + question.hint;
       return;
     }
-    questionIndex++;
-    if (questionIndex === questions.length) awardFragment();
-    else showQuestion();
+    function advance() {
+      answerTimer = undefined;
+      phase = 'quiz';
+      questionIndex++;
+      if (questionIndex === questions.length) awardFragment();
+      else showQuestion();
+    }
+    if (!inEnglish()) return advance();
+    phase = 'correct';
+    answers.forEach(answer => { answer.dataset.result = ''; });
+    answers.forEach(answer => { answer.disabled = true; });
+    button.dataset.result = 'correct';
+    quiz.dataset.result = 'correct';
+    get('pas-' + questionIndex).dataset.state = 'done';
+    feedback.textContent = ['Great job!', 'Excellent!', 'Well done!'][questionIndex];
+    answerTimer = window.setTimeout(advance, 800);
   }));
-  reveal.addEventListener('click', () => showFragment(true));
+  reveal.addEventListener('click', () => { if (phase === 'cinematic') showFragment(true); });
 
   window.talSarahWalking = () => phase === 'walk';
   window.talLeaveSarah = () => {
     if (revealTimer !== undefined) window.clearTimeout(revealTimer);
     revealTimer = undefined;
+    if (answerTimer !== undefined) window.clearTimeout(answerTimer);
+    answerTimer = undefined;
+    answers.forEach(button => { button.disabled = false; });
     phase = undefined;
   };
   window.talStartSarah = (level = 1) => {
@@ -187,14 +261,21 @@
     const data = encounters[encounter];
     title.textContent = 'La rencontre avec ' + data.name;
     walkingHint.textContent = 'Avance jusqu’à ' + data.name + '.';
+    if (inEnglish()) title.textContent = 'Welcome! · ' + data.name;
     stage.setAttribute('aria-label', 'Le chemin jusqu’à ' + data.name);
     const backdrop = get('rencontre-decor');
     backdrop.src = 'assets/' + data.scene;
     backdrop.alt = data.sceneAlt;
     scene.classList.toggle('format-moche', encounter === 3);
+    scene.classList.toggle('anglais-duo', inEnglish());
+    if (inEnglish()) {
+      walkingHint.textContent = 'Approche-toi des invités pour leur parler.';
+      get('sarah-reveal').textContent = 'Assembler la carte →';
+    } else get('sarah-reveal').textContent = 'Voir le fragment';
     questionIndex = 0;
     for (const [person, , , , x] of people) {
       person.x = x;
+      if (inEnglish()) person.direction = 'right';
       person.y = data.floor - person.hauteur;
       person.vx = person.vy = 0;
       person.auSol = true;
@@ -204,6 +285,7 @@
     title.focus();
   };
   window.talShowTorahFragment = () => { encounter = 1; showFragment(); };
+  window.talShowEnglishFragment = () => { encounter = 7; showFragment(); };
   window.talShowMathFragment = () => { encounter = 4; showFragment(); };
 
   window.talDrawSarah = delta => {
@@ -216,8 +298,8 @@
       if (person.special) avancerSpecial(person, delta);
     }
     ctx = accueilCtx;
-    if (people.some(([person]) => person.x + person.largeur / 2 >= 610)) {
-      if (fragmentsForEncounter().includes(inMath() ? encounter - 3 : encounter)) {
+    if (people.some(([person]) => person.x + person.largeur / 2 >= (inEnglish() ? 345 : 610))) {
+      if (fragmentsForEncounter().includes(fragmentNumber())) {
         showFragment();
       } else {
         showPhase('quiz');

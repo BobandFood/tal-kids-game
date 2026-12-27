@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Tal Kids Game</title>
-  <link rel="stylesheet" href="style.css?v=maths-2">
+  <link rel="stylesheet" href="style.css?v=anglais-2">
 </head>
 <body>
   <main>
@@ -30,6 +30,7 @@
       </div>
       <p id="map-status" role="status">Déplace les personnages sur le chemin. Devant Torah, appuie sur W (fille) ou ↑ (garçon) pour entrer. Les autres portails sont verrouillés.</p>
       <button class="nav-button" id="voir-carte-tresor" hidden>Carte au trésor de Torah</button>
+      <button class="nav-button" id="voir-carte-anglais" hidden>Carte au trésor d’anglais</button>
       <button class="nav-button" id="voir-carte-maths" hidden>Carte au trésor des maths</button>
       <button class="nav-button" id="retour-accueil">← Retour à l’accueil</button>
     </section>
@@ -104,12 +105,18 @@
       <p>Bravo ! Ces outils permettront de graver sur la pierre des Tables de la Loi.</p>
       <button class="nav-button" id="maths-tresor-back" type="button">← Retour à la carte des mondes</button>
     </section>
+    <section id="anglais-tresor" class="screen" hidden aria-labelledby="loupe-title">
+      <h2 id="loupe-title" tabindex="-1">La Loupe des langues</h2>
+      <img class="aventure-illustration" src="assets/anglais-loupe.webp" alt="La Loupe des langues dans son coffre, entourée des Tables de la Loi vierges et des outils de gravure en miniature.">
+      <button class="nav-button" id="anglais-back">← Retour à la carte des mondes</button>
+    </section>
     <section id="sarah" class="screen" hidden aria-labelledby="sarah-title">
       <h2 id="sarah-title" tabindex="-1">La rencontre avec Sarah</h2>
       <div id="sarah-scene" class="sarah-scene">
         <img id="rencontre-decor" class="sarah-backdrop" src="assets/sarah-oasis.webp" alt="Sarah attend devant sa tente, au bord de l’oasis.">
         <canvas id="sarah-game" width="800" height="450" aria-label="Le chemin jusqu’à Sarah"></canvas>
         <section id="sarah-quiz" class="sarah-quiz" hidden aria-labelledby="sarah-question">
+          <div class="anglais-progres" aria-hidden="true"><i id="pas-0"></i><i id="pas-1"></i><i id="pas-2"></i></div>
           <p id="sarah-count"></p>
           <h3 id="sarah-question" tabindex="-1"></h3>
           <div class="sarah-answers">
@@ -117,12 +124,15 @@
             <button id="sarah-answer-1" type="button"></button>
             <button id="sarah-answer-2" type="button"></button>
           </div>
-          <p id="sarah-feedback" role="status"></p>
+          <p id="sarah-feedback" role="status" aria-live="polite"></p>
         </section>
       </div>
       <p id="sarah-walk-hint">Avance jusqu’à Sarah.</p>
       <div id="sarah-cinematic" class="sarah-cinematic" hidden>
         <div class="sarah-cinematic-frame">
+          <div id="anglais-ecrin" hidden>
+          <img id="anglais-fragment" hidden alt="Fragment de la carte de Londres">
+          </div>
           <img id="rencontre-remise" src="assets/sarah-remet-la-carte-tenues.webp" alt="Sarah remet le premier fragment de la carte aux deux enfants.">
         </div>
         <button class="nav-button" id="sarah-reveal" type="button">Voir le fragment</button>
@@ -141,6 +151,7 @@
         <button class="nav-button" id="sarah-jerusalem" type="button">Continuer vers Vieille Jérusalem →</button>
         <button class="nav-button" id="suivre-carte" type="button" hidden>Suivre la carte jusqu’aux Tables →</button>
         <button class="nav-button" id="suite-maths" type="button" hidden>Continuer →</button>
+        <button class="nav-button" id="ouvrir-loupe" hidden>Découvrir la Loupe des langues →</button>
         <button class="nav-button" id="ouvrir-tresor-maths" type="button" hidden>Découvrir les outils de gravure →</button>
         <p id="carte-indication">Réunis les trois fragments pour trouver les Tables de la Loi.</p>
       </section>
@@ -173,12 +184,13 @@
     </section>
   </main>
 
-  <script src="game.js?v=maths-2"></script>
+  <script src="game.js?v=anglais-2"></script>
   <script src="mobile-controls.js"></script>
   <script src="desert.js?v=sarah"></script>
-  <script src="maths-data.js?v=maths-2"></script>
-  <script src="jerusalem.js?v=maths-2"></script>
-  <script src="sarah.js?v=maths-2"></script>
-  <script src="navigation.js?v=maths-2"></script>
+  <script src="maths-data.js?v=anglais-2"></script>
+  <script src="anglais-data.js?v=anglais-2"></script>
+  <script src="jerusalem.js?v=anglais-2"></script>
+  <script src="sarah.js?v=anglais-2"></script>
+  <script src="navigation.js?v=anglais-2"></script>
 </body>
 </html>

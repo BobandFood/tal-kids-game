@@ -6,11 +6,11 @@ function start(initial) {
  const desertTransforms = [];
  const timers = new Map();
  let timerId = 0;
- function el(id) { return elements[id] ||= {id, width:['jerusalem-game','sinai-game','grotte-game','maths-aventure-game'].includes(id)?760:800, height:['jerusalem-game','sinai-game','grotte-game','maths-aventure-game'].includes(id)?500:450, hidden:false, textContent:'', style:{}, dataset:{}, children:[], focus(){}, classList:{toggle(){}, remove(){}, add(){}}, setAttribute(){}, appendChild(x){this.children.push(x)}, addEventListener(name, fn){this[name]=fn}, getContext(){return {setTransform(){},clearRect(){},save(){},restore(){},scale(){},translate(x){if (id === 'level-game') desertTransforms.push(x)},fillRect(){},fillText(){},drawImage(){}}}}; }
+ function el(id) { return elements[id] ||= {id, width:['jerusalem-game','sinai-game','grotte-game','maths-aventure-game'].includes(id)?760:800, height:['jerusalem-game','sinai-game','grotte-game','maths-aventure-game'].includes(id)?500:450, hidden:false, textContent:'', style:{}, dataset:{}, children:[], focus(){}, classList:{toggle(){}, remove(){}, add(){}}, setAttribute(){}, appendChild(x){this.children.push(x)}, addEventListener(name, fn){this[name]=fn}, getContext(){return {setTransform(){},clearRect(){},save(){},restore(){},scale(){},translate(x){if (id === 'level-game') desertTransforms.push(x)},beginPath(){},arc(){},stroke(){},fill(){},fillRect(){},fillText(){},drawImage(){}}}}; }
  let saved=initial;
  const context={console,setTimeout: fn => { timers.set(++timerId, fn); return timerId; },clearTimeout: id => timers.delete(id),document:{getElementById:el,querySelector:()=>el('controls'),querySelectorAll:()=>[],createElement:()=>el(Math.random()),addEventListener(){}},localStorage:{getItem:()=>saved,setItem:(_,value)=>{saved=value}},Image:class {constructor(){this.complete=true;this.naturalWidth=1536;this.naturalHeight=1024}},requestAnimationFrame(fn){context.nextFrame=fn},addEventListener(name,fn){(events[name] ||= []).push(fn)}};
  context.window=context; vm.createContext(context);
- for(const f of ['game.js','mobile-controls.js','desert.js','maths-data.js','jerusalem.js','sarah.js','navigation.js'])vm.runInContext(fs.readFileSync(f,'utf8').replace('  let activeMath = 0;', '  window.testMathRoutes = mathRoutes; let activeMath = 0;'),context,{filename:f});
+ for(const f of ['game.js','mobile-controls.js','desert.js','maths-data.js','anglais-data.js','jerusalem.js','sarah.js','navigation.js'])vm.runInContext(fs.readFileSync(f,'utf8').replace('  let activeMath = 0;', '  window.testEnglishRoutes = englishRoutes; window.testMathRoutes = mathRoutes; let activeMath = 0;'),context,{filename:f});
  return {context,events,elements,desertTransforms,timers,save:()=>saved, eval:s=>vm.runInContext(s,context)};
 }
 let t=start(); let w=t.context;
@@ -34,6 +34,8 @@ assert.equal(t.elements['tal-stars'].textContent,'7 / 50');
 assert.equal(w.talProgress.isUnlocked(6),false);
 assert.equal(w.talProgress.completeWorld(2),false);
 for (let id=1;id<=3;id++) w.talProgress.awardMathFragment(id);
+assert.equal(w.talProgress.completeWorld(3),false);
+for (let id=1;id<=3;id++) w.talProgress.awardEnglishFragment(id);
 for(let id=2;id<=5;id++) assert.equal(w.talProgress.completeWorld(id),true);
 assert.deepEqual(t.elements['portal-locks'].children.map(x=>x.hidden),[true,true,true,true,true]);
 t=start(JSON.stringify({completed:[2,4],stars:'bad',lives:'bad'})); w=t.context;
@@ -187,7 +189,7 @@ clickReset('recommencer');
 clickReset('valider-recommencer');
 assert.equal(reset.context.talScreen, 'accueil');
 assert.deepEqual(JSON.parse(reset.save()), {
- lives: 3, stars: 0, completed: [], torahTokens: [], treasureFragments: [], mathFragments: []
+ lives: 3, stars: 0, completed: [], torahTokens: [], treasureFragments: [], mathFragments: [], englishFragments: []
 });
 const fresh = start(reset.save());
 fresh.context.talOpenMap();
@@ -390,3 +392,86 @@ for (let level = 1; level <= 3; level++) {
   }
 }
 console.log('Tests réussis : les six ennemis types tirent et leurs projectiles retirent un cœur.');
+
+// English uses the adventure controls with its own map and progression.
+const london = start(maths.save());
+const lw = london.context;
+const tap = id => london.elements[id].click();
+lw.talOpenMap();
+lw.talEnterWorld(3);
+assert.match(london.elements['maths-levels-title'].textContent, /anglais/);
+assert.equal(london.elements['maths-level-2'].disabled,true);
+lw.talProgress.awardEnglishFragment(2);
+assert.equal(lw.talProgress.getEnglishFragments().length,0);
+for(let n=1; n<=3; n++){
+  tap(n===1?'maths-level-1':'suite-maths');
+  const route = lw.testEnglishRoutes[n-1];
+  // Check the panorama after the camera translation, including the last frame.
+  let translation = 0;
+  const layers = [];
+  const oldTranslate = route.view.translate;
+  const oldDraw = route.view.drawImage;
+  route.view.translate = x => { translation = x; };
+  route.view.drawImage = (img,x,y,width,height) => {
+    if (img === route.backdrop) layers.push([x+translation,y,x+translation+width,y+height]);
+  };
+  for (const ratio of [0,.25,.5,.75,1]) {
+    const hero = route.players[1].hero;
+    hero.x = (route.worldWidth-route.stage.width)*ratio+route.stage.width*.42-hero.largeur/2;
+    lw.talDrawJerusalem(16);
+  }
+  assert.equal(layers.length,5);
+  for (const [left,top,right,bottom] of layers) {
+    assert.ok(left <= .001 && right >= route.stage.width-.001 && top<=0 && bottom>=route.stage.height);
+  }
+  route.view.translate = oldTranslate;
+  route.view.drawImage = oldDraw;
+  assert.equal(route.enemies.length,6);
+  assert.equal(route.stars.length,5);
+  assert.equal(lw.talScreen,'maths-aventure');
+  const data = london.eval('englishLevels['+(n-1)+']');
+  for (const attack of data.attacks) {
+    tap('maths-aventure-retry');
+    const enemy = route.enemies.find(e=>e.attack===attack);
+    for(const foe of route.enemies) foe.defeated = foe!==enemy;
+    enemy.x=enemy.from=enemy.to=155;
+    enemy.cooldown=0;
+    london.eval('garcon.x=65-garcon.largeur/2; fille.x=0;');
+    for(let i=0;i<90 && route.players[1].hearts===5;i++) lw.talDrawJerusalem(16);
+    assert.equal(route.players[1].hearts,4,attack);
+  }
+  london.eval('garcon.x='+ (route.worldWidth-103)+';');
+  lw.talDrawJerusalem(16);
+  assert.equal(lw.talScreen,'sarah');
+  london.eval('garcon.x=450;');
+  lw.talDrawSarah(16);
+  assert.equal(data.questions.length,3);
+  for(const [i,q] of data.questions.entries()){
+    assert.ok(london.elements['sarah-count'].textContent.includes(data.guests[i%2]));
+    tap('sarah-answer-'+((q.correct+1)%3));
+    assert.match(london.elements['sarah-feedback'].textContent,/Essaie encore/);
+    assert.equal(lw.talProgress.getEnglishFragments().length,n-1);
+    tap('sarah-answer-'+q.correct);
+    assert.equal(london.elements['sarah-answer-'+q.correct].dataset.result,'correct');
+    const [timer, advance] = [...london.timers].at(-1);
+    london.timers.delete(timer);
+    advance();
+  }
+  assert.equal(london.elements['rencontre-remise'].hidden,true);
+  assert.equal(london.elements['anglais-ecrin'].dataset.piece,String(n));
+  tap('sarah-reveal');
+  assert.equal(london.elements['puzzle-piece-1'].src,'assets/anglais-carte-piece-1.webp');
+  assert.equal(london.elements['ouvrir-loupe'].hidden,n!==3);
+  assert.equal(lw.talProgress.isUnlocked(4),n===3);
+  assert.equal(start(london.save()).context.talProgress.getEnglishFragments().length,n);
+}
+tap('ouvrir-loupe');
+assert.equal(lw.talScreen,'anglais-tresor');
+tap('anglais-back');
+tap('voir-carte-anglais');
+assert.equal(london.elements['ouvrir-loupe'].hidden,false);
+tap('sarah-back');
+tap('recommencer');
+tap('valider-recommencer');
+assert.equal(lw.talProgress.getEnglishFragments().length,0);
+console.log('Anglais : 6 attaques, 9 questions, progression, loupe et réinitialisation vérifiées.');
